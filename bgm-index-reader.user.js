@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.69
+// @version      0.1.70
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1887,10 +1887,10 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
   padding: 0 !important;
 }
 .bgm-idx-person-list > div[id^="item_person"] .comment-box .text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
   margin: 0 !important;
   padding: 3px 6px !important;
   border-left: 2px solid var(--idx-border) !important;

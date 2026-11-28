@@ -339,6 +339,8 @@ assert.equal(personDoc.getElementById('bgm-idx-toolbar'), null, 'person director
 assert.equal(personDoc.getElementById('bgm-idx-crt-size'), null, 'person directory has no size control');
 assert.equal(personDoc.getElementById('bgm-idx-crt-q'), null, 'person directory has no character search');
 assert.ok(personDoc.getElementById('bgm-idx-person-toolbar'), 'person toolbar exists');
+assert.ok(code.includes('comment-box .text'), 'person comment style');
+assert.ok(/-webkit-line-clamp:\s*unset/.test(code), 'person comments not clamped');
 const personQ = personDoc.getElementById('bgm-idx-prsn-q');
 assert.ok(personQ, 'person search exists');
 const personDensity = personDoc.getElementById('bgm-idx-prsn-density');
