@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.70
+// @version      0.1.71
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1896,7 +1896,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
   border-left: 2px solid var(--idx-border) !important;
   font-size: 12px !important;
   line-height: 1.5 !important;
-  color: var(--idx-text-3) !important;
+  color: var(--idx-text-2) !important;
   background: transparent !important;
 }
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-density="relaxed"] .bgm-idx-person-list > div[id^="item_person"] {
