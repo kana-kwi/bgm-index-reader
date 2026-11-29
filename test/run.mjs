@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { JSDOM } from 'jsdom';
+import { JSDOM, VirtualConsole } from 'jsdom';
 
 const code = readFileSync(
   process.env.BGM_IDX_SCRIPT
@@ -12,11 +12,16 @@ const fixture = readFileSync(new URL('./fixture.html', import.meta.url), 'utf8')
 const characterFixture = readFileSync(new URL('./character.html', import.meta.url), 'utf8');
 const KEY = 'bgm-index-reader:v1';
 
-function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, fetchImpl = null, username = 'kanakwi') {
+function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, fetchImpl = null, username = 'kanakwi', disabled = false, extra = null) {
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', (err) => {
+    if (!/Not implemented: navigation/.test(err.message)) console.error(err);
+  });
   const dom = new JSDOM(html, {
     url,
     runScripts: 'dangerously',
-    pretendToBeVisual: true
+    pretendToBeVisual: true,
+    virtualConsole
   });
   const { window } = dom;
   window.matchMedia = () => ({
@@ -29,6 +34,8 @@ function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, f
   window.fetch = fetchImpl || undefined;
   window.CHOBITS_USERNAME = username;
   if (seed) window.localStorage.setItem(KEY, JSON.stringify(seed));
+  if (extra) Object.keys(extra).forEach((k) => window.localStorage.setItem(k, extra[k]));
+  if (disabled) window.localStorage.setItem('bgm-index-reader:disabled:v1', '1');
   const script = window.document.createElement('script');
   script.textContent = code;
   window.document.body.appendChild(script);
@@ -644,5 +651,52 @@ assert.ok(starDoc.querySelector('#bgm-idx-toolbar #bgm-idx-star-bar-cancel'), 'c
 starDoc.getElementById('bgm-idx-star-bar-cancel').click();
 assert.equal(starBar.hidden, true, 'star bar hidden after cancel');
 domStarBatch.window.__BGM_IDX_READER_DESTROY__();
+
+const domDisabled = createDomFrom(fixture, 'https://bgm.tv/index/103991', null, null, 'kanakwi', true);
+await new Promise((resolve) => setTimeout(resolve, 120));
+const disabledDoc = domDisabled.window.document;
+assert.ok(disabledDoc.getElementById('bgm-idx-power'), 'disabled state shows power button');
+assert.equal(disabledDoc.getElementById('bgm-idx-toolbar'), null, 'disabled state skips toolbar');
+disabledDoc.getElementById('bgm-idx-power').click();
+assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'power button clears disabled');
+
+const domShutdown = createDomFrom(fixture, 'https://bgm.tv/index/103991');
+await new Promise((resolve) => setTimeout(resolve, 120));
+assert.ok(domShutdown.window.document.getElementById('bgm-idx-shutdown'), 'toolbar shutdown button exists');
+domShutdown.window.document.getElementById('bgm-idx-shutdown').click();
+assert.equal(domShutdown.window.localStorage.getItem('bgm-index-reader:disabled:v1'), '1', 'shutdown sets disabled');
+
+const collectHtml = `<!DOCTYPE html><html><body>
+<div id="timeline" class="index-list"><ul>
+<li id="item_3" class="clearit tml_item index-item"><span class="info"><span class="stats tip rr"><span class="ico_subject_type num subject_type_2 ll"><span class="num">5</span></span></span><a href="/index/3" class="l">收藏目录名称</a> 创建 <span class="tip_j">2024-1-1 10:00</span><span class="desc">收藏简介</span></span></li>
+</ul></div></body></html>`;
+const folderState = JSON.stringify({ folders: [{ id: 'f1', name: '季度追番表', desc: '' }], assign: { '1': 'f1' } });
+const crossFetch = (url) => {
+  if (url.includes('/index/collect')) return Promise.resolve({ ok: true, text: () => Promise.resolve(collectHtml) });
+  return Promise.resolve({ ok: true, text: () => Promise.resolve('') });
+};
+const domCross = createDomFrom(userIndexHtml, 'https://bgm.tv/user/kanakwi/index', null, crossFetch, 'kanakwi', false, { 'bgm-index-reader:user-index:v1': folderState });
+await new Promise((resolve) => setTimeout(resolve, 900));
+const crossDoc = domCross.window.document;
+const crossStats = crossDoc.getElementById('bgm-idx-ui-stats').textContent;
+assert.ok(crossStats.includes('文件夹 1'), 'cross stats folders');
+assert.ok(crossStats.includes('目录 3'), 'cross stats total');
+assert.ok(crossStats.includes('创建 2'), 'cross stats created');
+assert.ok(crossStats.includes('收藏 1'), 'cross stats collected');
+assert.ok(crossStats.includes('未归档 2'), 'cross stats unarchived');
+assert.ok(crossDoc.querySelector('.bgm-idx-ui-folder-card-count').textContent.includes('1 个目录'), 'folder count cross');
+const crossQ = crossDoc.getElementById('bgm-idx-ui-q');
+crossQ.value = '收藏目录';
+crossQ.dispatchEvent(new domCross.window.Event('input', { bubbles: true }));
+assert.ok(!crossDoc.getElementById('item_3').hidden, 'cross search collected visible');
+assert.equal(crossDoc.querySelector('#item_3 .bgm-idx-ui-source').textContent, '收藏', 'cross search collected badge');
+assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('搜索结果'), 'cross search title');
+crossQ.value = '';
+crossQ.dispatchEvent(new domCross.window.Event('input', { bubbles: true }));
+crossDoc.querySelector('.bgm-idx-ui-folder-card').click();
+assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('1 个目录'), 'cross folder count');
+assert.ok(!crossDoc.getElementById('item_1').hidden, 'cross folder created item');
+assert.equal(crossDoc.querySelector('#item_1 .bgm-idx-ui-source').textContent, '创建', 'cross folder created badge');
+domCross.window.__BGM_IDX_READER_DESTROY__();
 
 console.log('all tests passed');

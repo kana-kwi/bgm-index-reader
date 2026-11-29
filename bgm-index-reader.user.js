@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.71
+// @version      0.1.72
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1486,6 +1486,18 @@ html.bgm-idx-dragging * {
 #timeline.index-list li.index-item:hover .bgm-idx-ui-file-btn,
 .bgm-idx-ui-file-btn:focus-visible {
   opacity: 1;
+}
+.bgm-idx-ui-source {
+  display: inline-block;
+  margin: 0 0 3px;
+  padding: 1px 6px;
+  border: 1px solid var(--idx-border);
+  border-radius: 999px;
+  background: var(--idx-surface-2);
+  color: var(--idx-text-3);
+  font-size: 10px;
+  line-height: 1.6;
+  vertical-align: middle;
 }
 .bgm-idx-ui-menu {
   position: fixed;
@@ -4229,6 +4241,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           </select>
         </label>
         <button type="button" id="bgm-idx-batch-star" class="bgm-idx-btn" hidden>☆ 批量收录</button>
+        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-chips" class="bgm-idx-chips" aria-live="polite" hidden></div>
         <div id="bgm-idx-stats" class="bgm-idx-stats" aria-live="polite"></div>
         <div id="bgm-idx-subject-sortbar" class="bgm-idx-subject-sortbar" hidden>
@@ -4258,6 +4271,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     statsEl = $('#bgm-idx-stats', toolbar);
     chipsEl = $('#bgm-idx-chips', toolbar);
     segmented = $('#bgm-idx-view', toolbar);
+    var shutdownBtn = $('#bgm-idx-shutdown', toolbar);
+    if (shutdownBtn) shutdownBtn.addEventListener('click', shutdownReader, { signal: ac.signal });
   }
 
   function buildPager() {
@@ -4956,6 +4971,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           </select>
         </label>
         <button type="button" id="bgm-idx-crt-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-crt-stats" class="bgm-idx-stats" aria-live="polite"></div>
       </div>
     `;
@@ -4965,6 +4981,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (size) size.value = crt.dataset.bgmCrtSize || 'medium';
     var stats = $('#bgm-idx-crt-stats', crtToolbar);
     crtFocusBtn = $('#bgm-idx-crt-focus', crtToolbar);
+    var crtShutdown = $('#bgm-idx-shutdown', crtToolbar);
+    if (crtShutdown) crtShutdown.addEventListener('click', shutdownReader, { signal: charAc.signal });
     if (crtFocusBtn) {
       crtFocusBtn.addEventListener('click', function () {
         toggleCharacterFocus();
@@ -5166,6 +5184,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var dragFrame = null;
     var dirOrder = Array.isArray(saved.dirOrder) ? saved.dirOrder.slice() : [];
     var selected = new Set();
+    var isCollectPage = /\/index\/collect\/?$/.test(location.pathname);
+    var otherItems = [];
+    var sourceOf = isCollectPage ? 'collected' : 'created';
+    var otherSource = isCollectPage ? 'created' : 'collected';
+
+    function allItems() {
+      return items.concat(otherItems);
+    }
 
     items.forEach(function (li, i) {
       var created = '';
@@ -5173,6 +5199,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       if (tips.length) created = text(tips[0]);
       var yearMatch = /^(\d{4})/.exec(created);
       li.dataset.uiIndex = String(i);
+      li.dataset.uiSource = sourceOf;
       li.dataset.uiTitle = text($('a.l', li));
       li.dataset.uiDesc = text($('span.desc', li));
       li.dataset.uiYear = yearMatch ? yearMatch[1] : '';
@@ -5257,6 +5284,49 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       }, { signal: ac.signal });
     });
 
+    function enhanceOtherItem(node) {
+      var li = document.importNode(node, true);
+      var created = '';
+      var tips = $$('.tip_j', li);
+      if (tips.length) created = text(tips[0]);
+      var yearMatch = /^(\d{4})/.exec(created);
+      li.dataset.uiTitle = text($('a.l', li));
+      li.dataset.uiDesc = text($('span.desc', li));
+      li.dataset.uiYear = yearMatch ? yearMatch[1] : '';
+      li.dataset.uiCount = text($('.stats .num', li));
+      li.dataset.uiSource = otherSource;
+      li.dataset.uiOther = '1';
+      li.hidden = true;
+      $$('a', li).forEach(function (a) { a.draggable = false; });
+      return li;
+    }
+
+    function loadOtherCollection() {
+      if (typeof window.fetch !== 'function') return;
+      var base = location.pathname.replace(/\/collect\/?$/, '');
+      var path = isCollectPage ? base.replace(/\/$/, '') : base.replace(/\/$/, '') + '/collect';
+      window.fetch(path, { credentials: 'same-origin' }).then(function (res) {
+        if (!res.ok) return null;
+        return res.text();
+      }).then(function (html) {
+        if (!html) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var otherList = doc.querySelector('.index-list > ul') || doc.querySelector('#timeline > ul');
+        if (!otherList) return;
+        var seen = new Set(items.map(dirIdOf));
+        $$('li.index-item', otherList).forEach(function (node) {
+          var id = node.id.replace(/^item_/, '');
+          if (seen.has(id)) return;
+          seen.add(id);
+          var li = enhanceOtherItem(node);
+          otherItems.push(li);
+          list.appendChild(li);
+        });
+        renderUserIndex();
+      }).catch(function () {});
+    }
+    loadOtherCollection();
+
     var toolbar = document.createElement('div');
     toolbar.id = 'bgm-idx-toolbar';
     toolbar.className = 'bgm-idx-toolbar';
@@ -5269,9 +5339,12 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 
 
         <div id="bgm-idx-ui-stats" class="bgm-idx-stats" aria-live="polite"></div>
+        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
       </div>
     `;
     if (list.parentNode) list.parentNode.insertBefore(toolbar, list);
+    var userShutdown = $('#bgm-idx-shutdown', toolbar);
+    if (userShutdown) userShutdown.addEventListener('click', shutdownReader, { signal: ac.signal });
     var folderArea = document.createElement('div');
     folderArea.id = 'bgm-idx-ui-folders';
     folderArea.className = 'bgm-idx-ui-folders';
@@ -5389,7 +5462,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 
     function countInFolder(id) {
       var n = 0;
-      items.forEach(function (li) {
+      allItems().forEach(function (li) {
         if (folderIdOf(li) === id) n++;
       });
       return n;
@@ -5712,7 +5785,15 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       var actions = document.createElement('span');
       actions.className = 'bgm-idx-ui-section-actions';
       var folder = active ? folderById(active) : null;
-      if (sortPick) {
+      var keyword = String(q || '').trim();
+      if (keyword && !active) {
+        var createdVisible = visible.filter(function (li) {
+          return li.dataset.uiSource === 'created';
+        }).length;
+        var collectedVisible = visible.length - createdVisible;
+        title.textContent = '搜索结果 · ' + visible.length + ' 个' +
+          (visible.length ? '（创建 ' + createdVisible + ' · 收藏 ' + collectedVisible + '）' : '');
+      } else if (sortPick) {
         title.textContent = '批量排序 · 已点 ' + sortPicked.length;
         var saveSort = makeBtn('保存顺序', true);
         saveSort.disabled = sortPicked.length < 2;
@@ -5746,7 +5827,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         pickAll.disabled = !visible.length;
         pickAll.addEventListener('click', function () {
           visible.forEach(function (li) {
-            selected.add(dirIdOf(li));
+            if (!li.dataset.uiOther) selected.add(dirIdOf(li));
           });
           renderUserIndex();
         }, { signal: ac.signal });
@@ -5869,6 +5950,22 @@ activeFolder = null;
       }
     }
 
+    function syncSourceBadge(li, show) {
+      var badge = li.querySelector('.bgm-idx-ui-source');
+      if (!show) {
+        if (badge) badge.remove();
+        return;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'bgm-idx-ui-source';
+        var link = li.querySelector('a.l');
+        if (link && link.parentNode) link.parentNode.insertBefore(badge, link);
+        else li.insertBefore(badge, li.firstChild);
+      }
+      badge.textContent = li.dataset.uiSource === 'created' ? '创建' : '收藏';
+    }
+
     function renderUserIndex() {
       var tokens = String(q || '').toLowerCase().split(/[\s\u3000]+/).filter(Boolean).map(normalizeSearch);
       function matches(li) {
@@ -5878,17 +5975,19 @@ activeFolder = null;
         }
         return true;
       }
+      var keyword = String(q || '').trim();
       var active = activeFolder && folderById(activeFolder) ? activeFolder : null;
       if (!active) activeFolder = null;
+      var all = allItems();
       var source;
       if (selecting && active) {
         source = looseItems();
       } else if (active) {
-        source = items.filter(function (li) {
+        source = all.filter(function (li) {
           return folderIdOf(li) === active;
         });
-      } else if (String(q || '').trim()) {
-        source = items;
+      } else if (keyword) {
+        source = all;
       } else {
         source = looseItems();
       }
@@ -5902,8 +6001,10 @@ activeFolder = null;
         return ai - bi;
       });
       var visSet = new Set(visible);
+      var showSource = !!keyword || !!active;
       items.forEach(function (li) {
         li.hidden = !visSet.has(li);
+        syncSourceBadge(li, showSource && visSet.has(li));
         var box = ensureSelectBox(li);
         var itemId = dirIdOf(li);
         var picked = selected.has(itemId);
@@ -5929,13 +6030,22 @@ activeFolder = null;
         var fileBtn = li.querySelector('.bgm-idx-ui-file-btn');
         if (fileBtn) fileBtn.hidden = !!selecting || multi || sortPick;
       });
+      otherItems.forEach(function (li) {
+        li.hidden = !visSet.has(li);
+        syncSourceBadge(li, showSource && visSet.has(li));
+      });
       var frag = document.createDocumentFragment();
       visible.forEach(function (li) { frag.appendChild(li); });
       list.appendChild(frag);
+      if (folderArea) folderArea.hidden = !!keyword;
       buildFolderCards();
       buildSectionHead(visible, active);
       if (stats) {
-        stats.textContent = '目录 ' + items.length + ' · 未归档 ' + looseItems().length +
+        var createdCount = isCollectPage ? otherItems.length : items.length;
+        var collectedCount = isCollectPage ? items.length : otherItems.length;
+        var unarchived = all.filter(function (li) { return !folderIdOf(li); }).length;
+        stats.textContent = '文件夹 ' + folders.length + ' · 目录 ' + all.length +
+          ' · 创建 ' + createdCount + ' · 收藏 ' + collectedCount + ' · 未归档 ' + unarchived +
           (active ? ' · 当前 ' + visible.length : '');
       }
     }
@@ -5943,6 +6053,11 @@ activeFolder = null;
     if (search) {
       search.addEventListener('input', function () {
         q = search.value;
+        multi = false;
+        selecting = false;
+        sortPick = false;
+        sortPicked = [];
+        selected.clear();
         saveUserIndexState();
         renderUserIndex();
       }, { signal: ac.signal });
@@ -7434,6 +7549,7 @@ function addToIndex(indexId) {
           </select>
         </label>
         <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-prsn-stats" class="bgm-idx-stats" aria-live="polite"></div>
       </div>
     `;
@@ -7441,6 +7557,8 @@ function addToIndex(indexId) {
     var search = $('#bgm-idx-prsn-q', personToolbar);
     var densitySel = $('#bgm-idx-prsn-density', personToolbar);
     var focusBtn = $('#bgm-idx-prsn-focus', personToolbar);
+    var prsnShutdown = $('#bgm-idx-shutdown', personToolbar);
+    if (prsnShutdown) prsnShutdown.addEventListener('click', shutdownReader, { signal: personAc.signal });
     var stats = $('#bgm-idx-prsn-stats', personToolbar);
     if (densitySel) densitySel.value = density;
     personItems = $$('div[id^="item_person"]', crt);
@@ -7915,17 +8033,52 @@ if (isCollectionPage) {
     delete window.__BGM_IDX_READER_DESTROY__;
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      if (isUserIndexPage) bootUserIndex();
-      else if (isSubjectPage) bootSubject();
-      else if (isBrowserPage) bootBrowserStars();
-      else boot();
-    }, { once: true });
-  } else {
+  var DISABLED_KEY = 'bgm-index-reader:disabled:v1';
+
+  function readerDisabled() {
+    try { return localStorage.getItem(DISABLED_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function shutdownReader() {
+    try { localStorage.setItem(DISABLED_KEY, '1'); } catch (e) {}
+    try { if (window.__BGM_IDX_READER_DESTROY__) window.__BGM_IDX_READER_DESTROY__(); } catch (e) {}
+    try { location.reload(); } catch (e) {}
+  }
+
+  function mountPowerButton() {
+    if (document.getElementById('bgm-idx-power')) return;
+    var b = document.createElement('button');
+    b.id = 'bgm-idx-power';
+    b.type = 'button';
+    b.textContent = '开启目录组件';
+    b.title = '重新启用 Bangumi 目录阅读组件';
+    b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;padding:8px 14px;border:1px solid rgba(240,145,153,.5);border-radius:999px;background:#f09199;color:#fff;font-size:12px;line-height:1;box-shadow:0 4px 16px rgba(0,0,0,.16);cursor:pointer;';
+    b.addEventListener('click', function () {
+      try { localStorage.removeItem(DISABLED_KEY); } catch (e) {}
+      try { location.reload(); } catch (e) {}
+    });
+    (document.body || document.documentElement).appendChild(b);
+  }
+
+  function startReader() {
     if (isUserIndexPage) bootUserIndex();
     else if (isSubjectPage) bootSubject();
     else if (isBrowserPage) bootBrowserStars();
     else boot();
+  }
+
+  if (readerDisabled()) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountPowerButton, { once: true });
+    } else {
+      mountPowerButton();
+    }
+    return;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startReader, { once: true });
+  } else {
+    startReader();
   }
 })();
