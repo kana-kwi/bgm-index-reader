@@ -471,7 +471,7 @@ backBtn.click();
 assert.equal(userDoc.getElementById('item_2').hidden, false, 'user index back to loose');
 assert.deepEqual(
   [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent),
-  ['新建文件夹', '批量排序', '多选'],
+  ['新建文件夹', '显示全部', '批量排序', '多选'],
   'loose actions order'
 );
 domUser.window.__BGM_IDX_READER_DESTROY__();
@@ -655,10 +655,11 @@ domStarBatch.window.__BGM_IDX_READER_DESTROY__();
 const domDisabled = createDomFrom(fixture, 'https://bgm.tv/index/103991', null, null, 'kanakwi', true);
 await new Promise((resolve) => setTimeout(resolve, 120));
 const disabledDoc = domDisabled.window.document;
-assert.ok(disabledDoc.getElementById('bgm-idx-power'), 'disabled state shows power button');
+assert.ok(disabledDoc.getElementById('bgm-idx-disabled-bar'), 'disabled state shows disabled bar');
+assert.ok(disabledDoc.getElementById('bgm-idx-enable'), 'disabled bar has enable button');
 assert.equal(disabledDoc.getElementById('bgm-idx-toolbar'), null, 'disabled state skips toolbar');
-disabledDoc.getElementById('bgm-idx-power').click();
-assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'power button clears disabled');
+disabledDoc.getElementById('bgm-idx-enable').click();
+assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'enable button clears disabled');
 
 const domShutdown = createDomFrom(fixture, 'https://bgm.tv/index/103991');
 await new Promise((resolve) => setTimeout(resolve, 120));
