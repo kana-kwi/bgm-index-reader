@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.73
+// @version      0.1.74
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1585,6 +1585,7 @@ html.bgm-idx-dragging * {
   border-radius: 10px;
   background: var(--idx-surface-1);
   cursor: pointer;
+  touch-action: none;
   transition: border-color var(--idx-dur-fast) var(--idx-ease), box-shadow var(--idx-dur-fast) var(--idx-ease);
 }
 .bgm-idx-ui-folder-card:hover {
@@ -1594,6 +1595,16 @@ html.bgm-idx-dragging * {
 .bgm-idx-ui-folder-card.is-active {
   border-color: var(--idx-accent);
   background: color-mix(in srgb, var(--idx-accent) 7%, var(--idx-surface-1));
+}
+.bgm-idx-ui-folder-card.is-folder-dragging {
+  opacity: .55;
+  transform: scale(.98);
+  border-color: var(--idx-accent);
+  box-shadow: var(--idx-shadow-1);
+  cursor: grabbing;
+}
+.bgm-idx-ui-folders.is-folder-sorting .bgm-idx-ui-folder-card {
+  transition: transform var(--idx-dur-fast) var(--idx-ease), opacity var(--idx-dur-fast) var(--idx-ease);
 }
 .bgm-idx-ui-folder-card-head {
   display: flex;
@@ -5184,6 +5195,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var dragFrame = null;
     var dirOrder = Array.isArray(saved.dirOrder) ? saved.dirOrder.slice() : [];
     var selected = new Set();
+    var folderDrag = null;
+    var folderSuppressClickUntil = 0;
     var isCollectPage = /\/index\/collect\/?$/.test(location.pathname);
     var otherItems = [];
     var sourceOf = isCollectPage ? 'collected' : 'created';
@@ -5548,6 +5561,55 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       dragFrame.style.height = rect.height + 'px';
     }
 
+    function clearFolderPress() {
+      if (!folderDrag) return null;
+      clearTimeout(folderDrag.timer);
+      var drag = folderDrag;
+      folderDrag = null;
+      if (drag.card) drag.card.classList.remove('is-folder-dragging');
+      folderArea.classList.remove('is-folder-sorting');
+      removeDragFrame();
+      return drag;
+    }
+
+    function cancelFolderPress() {
+      var drag = clearFolderPress();
+      if (drag && drag.active) folderSuppressClickUntil = Date.now() + 500;
+    }
+
+    function startFolderPress(e, card, folder) {
+      if (folderDrag) cancelFolderPress();
+      if (e.button != null && e.button !== 0) return;
+      folderDrag = { id: folder.id, x: e.clientX, y: e.clientY, active: false, card: card, target: null };
+      folderDrag.timer = setTimeout(function () {
+        if (!folderDrag) return;
+        folderDrag.active = true;
+        card.classList.add('is-folder-dragging');
+        folderArea.classList.add('is-folder-sorting');
+        if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
+      }, 480);
+    }
+
+    function moveFolder(id, targetId, after) {
+      var from = -1;
+      var i;
+      for (i = 0; i < folders.length; i++) if (folders[i].id === id) from = i;
+      var to = -1;
+      for (i = 0; i < folders.length; i++) if (folders[i].id === targetId) to = i;
+      if (from < 0 || to < 0 || from === to) return false;
+      var moved = folders.splice(from, 1)[0];
+      to = -1;
+      for (i = 0; i < folders.length; i++) if (folders[i].id === targetId) to = i;
+      if (to < 0) {
+        folders.splice(from, 0, moved);
+        return false;
+      }
+      folders.splice(after ? to + 1 : to, 0, moved);
+      saveUserIndexState();
+      renderUserIndex();
+      return true;
+    }
+
     function syncDirOrderFromDom() {
       dirOrder = Array.prototype.slice.call(list.children).filter(function (el) {
         return el.classList && el.classList.contains('index-item');
@@ -5765,7 +5827,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         desc.textContent = folder.desc || '暂无介绍';
         card.appendChild(head);
         card.appendChild(desc);
-        card.addEventListener('click', function () {
+        card.dataset.folderId = folder.id;
+        card.addEventListener('click', function (e) {
+          if (Date.now() < folderSuppressClickUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
           if (multi) {
             multi = false;
             selected.clear();
@@ -5778,6 +5846,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           } else {
             openFolder(folder.id);
           }
+        }, { signal: ac.signal });
+        card.addEventListener('pointerdown', function (e) {
+          if (multi || selecting || sortPick) return;
+          startFolderPress(e, card, folder);
         }, { signal: ac.signal });
         folderArea.appendChild(card);
       });
@@ -6084,6 +6156,49 @@ activeFolder = null;
     if (sortBtn) {
       sortBtn.addEventListener('click', enterSortPick, { signal: ac.signal });
     }
+    document.addEventListener('pointermove', function (e) {
+      if (!folderDrag) return;
+      if (!folderDrag.active) {
+        if (Math.abs(e.clientX - folderDrag.x) > 8 || Math.abs(e.clientY - folderDrag.y) > 8) {
+          cancelFolderPress();
+        }
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      var hit = document.elementFromPoint(e.clientX, e.clientY);
+      var card = hit ? closest(hit, '.bgm-idx-ui-folder-card') : null;
+      if (!card || card === folderDrag.card) {
+        folderDrag.target = null;
+        removeDragFrame();
+        return;
+      }
+      var rect = card.getBoundingClientRect();
+      var after = e.clientY > rect.top + rect.height / 2;
+      folderDrag.target = { id: card.dataset.folderId, after: after };
+      showDragFrame(rect);
+    }, { signal: ac.signal, passive: false });
+
+    document.addEventListener('pointerup', function (e) {
+      if (!folderDrag) return;
+      var drag = folderDrag;
+      if (!drag.active) {
+        cancelFolderPress();
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      var target = drag.target;
+      clearFolderPress();
+      folderSuppressClickUntil = Date.now() + 500;
+      if (target && target.id !== drag.id) moveFolder(drag.id, target.id, target.after);
+    }, { signal: ac.signal });
+
+    document.addEventListener('pointercancel', function () {
+      if (!folderDrag) return;
+      var wasActive = folderDrag.active;
+      clearFolderPress();
+      if (wasActive) folderSuppressClickUntil = Date.now() + 500;
+    }, { signal: ac.signal });
+
     document.addEventListener('click', function (e) {
       if (!openMenu) return;
       if (openMenu.contains(e.target)) return;
