@@ -697,6 +697,9 @@ crossDoc.querySelector('.bgm-idx-ui-folder-card').click();
 assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('1 个目录'), 'cross folder count');
 assert.ok(!crossDoc.getElementById('item_1').hidden, 'cross folder created item');
 assert.equal(crossDoc.querySelector('#item_1 .bgm-idx-ui-source').textContent, '创建', 'cross folder created badge');
+crossDoc.querySelector('.bgm-idx-ui-folder-card').click();
+assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('未归档'), 'folder toggle back to loose');
+assert.ok(!crossDoc.getElementById('item_2').hidden, 'loose item visible after toggle');
 domCross.window.__BGM_IDX_READER_DESTROY__();
 
 console.log('all tests passed');
