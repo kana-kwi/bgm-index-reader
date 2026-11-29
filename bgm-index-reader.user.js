@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.75
+// @version      0.1.76
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1608,6 +1608,9 @@ html.bgm-idx-dragging * {
   gap: 10px;
   margin: 0 0 14px;
 }
+#bgm-idx-ui-folders[hidden] {
+  display: none !important;
+}
 .bgm-idx-ui-folder-empty {
   grid-column: 1 / -1;
   padding: 14px;
@@ -1627,6 +1630,8 @@ html.bgm-idx-dragging * {
   background: var(--idx-surface-1);
   cursor: pointer;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   transition: border-color var(--idx-dur-fast) var(--idx-ease), box-shadow var(--idx-dur-fast) var(--idx-ease);
 }
 .bgm-idx-ui-folder-card:hover {
@@ -1656,6 +1661,11 @@ html.bgm-idx-dragging * {
   background: var(--idx-surface-1) !important;
   box-shadow: 0 12px 28px rgba(0, 0, 0, .18);
   transition: none !important;
+}
+body.bgm-idx-folder-drag-active,
+body.bgm-idx-folder-drag-active * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 .bgm-idx-ui-folders.is-folder-sorting .bgm-idx-ui-folder-card {
   transition: transform var(--idx-dur-fast) var(--idx-ease), opacity var(--idx-dur-fast) var(--idx-ease);
@@ -5640,6 +5650,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       folderDrag = null;
       if (drag.card) drag.card.classList.remove('is-folder-dragging');
       folderArea.classList.remove('is-folder-sorting');
+      document.body.classList.remove('bgm-idx-folder-drag-active');
       if (folderGhost && folderGhost.parentNode) folderGhost.parentNode.removeChild(folderGhost);
       folderGhost = null;
       removeDragFrame();
@@ -5654,12 +5665,21 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     function startFolderPress(e, card, folder) {
       if (folderDrag) cancelFolderPress();
       if (e.button != null && e.button !== 0) return;
+      try {
+        var sel = window.getSelection();
+        if (sel) sel.removeAllRanges();
+      } catch (err) {}
       folderDrag = { id: folder.id, x: e.clientX, y: e.clientY, active: false, card: card, target: null };
       folderDrag.timer = setTimeout(function () {
         if (!folderDrag) return;
         folderDrag.active = true;
         card.classList.add('is-folder-dragging');
         folderArea.classList.add('is-folder-sorting');
+        document.body.classList.add('bgm-idx-folder-drag-active');
+        try {
+          var activeSel = window.getSelection();
+          if (activeSel) activeSel.removeAllRanges();
+        } catch (err) {}
         var rect = card.getBoundingClientRect();
         folderDrag.offsetX = folderDrag.x - rect.left;
         folderDrag.offsetY = folderDrag.y - rect.top;
