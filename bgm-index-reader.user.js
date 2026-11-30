@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.86
+// @version      0.1.87
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2766,10 +2766,19 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       document.body.appendChild(subjectDragFrame);
     }
     subjectDragFrame.classList.toggle('is-swap', mode === 'swap');
-    subjectDragFrame.style.left = rect.left + 'px';
-    subjectDragFrame.style.top = rect.top + 'px';
-    subjectDragFrame.style.width = rect.width + 'px';
-    subjectDragFrame.style.height = rect.height + 'px';
+    if (mode === 'swap') {
+      subjectDragFrame.style.left = rect.left + 'px';
+      subjectDragFrame.style.top = rect.top + 'px';
+      subjectDragFrame.style.width = rect.width + 'px';
+      subjectDragFrame.style.height = rect.height + 'px';
+    } else {
+      var w = rect.width * 0.7;
+      var h = rect.height * 0.7;
+      subjectDragFrame.style.left = (rect.left + (rect.width - w) / 2) + 'px';
+      subjectDragFrame.style.top = (rect.top + (rect.height - h) / 2) + 'px';
+      subjectDragFrame.style.width = w + 'px';
+      subjectDragFrame.style.height = h + 'px';
+    }
   }
 
   function readState(li) {
