@@ -12,7 +12,7 @@ const fixture = readFileSync(new URL('./fixture.html', import.meta.url), 'utf8')
 const characterFixture = readFileSync(new URL('./character.html', import.meta.url), 'utf8');
 const KEY = 'bgm-index-reader:v1';
 
-function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, fetchImpl = null, username = 'kanakwi', disabled = false, extra = null) {
+function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, fetchImpl = null, username = 'kanakwi', disabled = false, extra = null, mobile = false) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (err) => {
     if (!/Not implemented: navigation/.test(err.message)) console.error(err);
@@ -25,7 +25,7 @@ function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, f
   });
   const { window } = dom;
   window.matchMedia = () => ({
-    matches: false,
+    matches: mobile,
     addEventListener() {},
     removeEventListener() {}
   });
@@ -90,6 +90,9 @@ assert.ok(first.querySelector('.bgm-idx-staff').textContent.includes('橋本裕�
 assert.equal(first.dataset.bgmScore, '6.2', 'score parsed');
 assert.equal(first.dataset.bgmCount, '167', 'score count parsed');
 assert.equal(first.dataset.bgmState, 'doing', 'collect state parsed');
+const uncollected = doc.getElementById('item_6');
+assert.equal(uncollected.dataset.bgmState, 'none', 'uncollected state ignores button block');
+assert.ok(uncollected.querySelector('.bgm-idx-state').classList.contains('is-empty'), 'uncollected state badge empty');
 assert.equal(first.dataset.bgmRank, '6183', 'rank parsed');
 assert.equal(first.dataset.bgmTitle, '魔法少女育成計画 restart', 'title parsed');
 assert.ok(first.dataset.bgmAlias.includes('别名'), 'alias parsed');
@@ -149,6 +152,10 @@ const stateSelect = doc.getElementById('bgm-idx-state');
 change(window, stateSelect, 'doing');
 assert.equal(visibleItems(doc).length, 4, 'state filter');
 assert.ok(doc.querySelector('#bgm-idx-chips .bgm-idx-chip'), 'filter chip rendered');
+
+change(window, stateSelect, 'none');
+assert.equal(visibleItems(doc).length, 1, 'uncollected state filter');
+assert.equal(visibleItems(doc)[0].id, 'item_6', 'uncollected state filter item');
 
 change(window, stateSelect, 'all');
 const scoreSelect = doc.getElementById('bgm-idx-score');
@@ -661,6 +668,33 @@ assert.equal(disabledDoc.getElementById('bgm-idx-toolbar'), null, 'disabled stat
 disabledDoc.getElementById('bgm-idx-enable').click();
 assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'enable button clears disabled');
 
+const addRowHtml = `<!DOCTYPE html><html><body>
+<div id="columnSubjectBrowserA" class="column">
+  <div class="grp_box clearit"><h1>我的目录</h1></div>
+  <div class="menu_box clearit"><a href="/index/123/edit">编辑目录</a> | <a href="/index/123/add_related">添加新关联</a></div>
+  <div id="browserTools" class="clearit"><ul id="browserTypeSelector"></ul></div>
+  <ul id="browserItemList"></ul>
+</div>
+</body></html>`;
+const domDisabledMobile = createDomFrom(addRowHtml, 'https://bgm.tv/index/123', null, null, 'kanakwi', true, null, true);
+await new Promise((resolve) => setTimeout(resolve, 120));
+const mobileDoc = domDisabledMobile.window.document;
+const mobileBar = mobileDoc.getElementById('bgm-idx-disabled-bar');
+assert.ok(mobileBar, 'mobile disabled bar mounted');
+assert.equal(mobileBar.previousElementSibling, mobileDoc.querySelector('.menu_box'), 'mobile disabled bar follows add_related row');
+
+const listAddHtml = `<!DOCTYPE html><html><body>
+<div id="timeline" class="index-list"><ul>
+  <li id="item_9" class="clearit tml_item index-item"><a href="/index/9/add_related">添加新关联</a></li>
+</ul></div>
+</body></html>`;
+const domDisabledList = createDomFrom(listAddHtml, 'https://bgm.tv/user/kanakwi/index', null, null, 'kanakwi', true, null, true);
+await new Promise((resolve) => setTimeout(resolve, 120));
+const listDoc = domDisabledList.window.document;
+const listBar = listDoc.getElementById('bgm-idx-disabled-bar');
+assert.ok(listBar, 'list add row disabled bar mounted');
+assert.notEqual(listBar.previousElementSibling, listDoc.getElementById('item_9'), 'list item add link not used as anchor');
+
 const domShutdown = createDomFrom(fixture, 'https://bgm.tv/index/103991');
 await new Promise((resolve) => setTimeout(resolve, 120));
 assert.ok(domShutdown.window.document.getElementById('bgm-idx-shutdown'), 'toolbar shutdown button exists');
@@ -669,7 +703,7 @@ assert.equal(domShutdown.window.localStorage.getItem('bgm-index-reader:disabled:
 
 const collectHtml = `<!DOCTYPE html><html><body>
 <div id="timeline" class="index-list"><ul>
-<li id="item_3" class="clearit tml_item index-item"><span class="info"><span class="stats tip rr"><span class="ico_subject_type num subject_type_2 ll"><span class="num">5</span></span></span><a href="/index/3" class="l">收藏目录名称</a> 创建 <span class="tip_j">2024-1-1 10:00</span><span class="desc">收藏简介</span></span></li>
+<li id="item_3" class="clearit tml_item index-item"><span class="info"><span class="stats tip rr"><span class="ico_subject_type num subject_type_2 ll"><span class="num">5</span></span></span><a href="/index/3" class="l">收藏目录名称</a> 创建 <span class="tip_j">2024-1-1 10:00</span><span class="desc">收藏简介</span></span><p class="collectInfo">想看</p></li>
 </ul></div></body></html>`;
 const folderState = JSON.stringify({ folders: [{ id: 'f1', name: '季度追番表', desc: '' }], assign: { '1': 'f1' } });
 const crossFetch = (url) => {
@@ -685,7 +719,7 @@ assert.ok(crossStats.includes('目录 3'), 'cross stats total');
 assert.ok(crossStats.includes('创建 2'), 'cross stats created');
 assert.ok(crossStats.includes('收藏 1'), 'cross stats collected');
 assert.ok(crossStats.includes('未归档 2'), 'cross stats unarchived');
-assert.ok(crossDoc.querySelector('.bgm-idx-ui-folder-card-count').textContent.includes('1 个目录'), 'folder count cross');
+assert.ok(/目录1\s*创建1\s*收藏0/.test(crossDoc.querySelector('.bgm-idx-ui-folder-card-count').textContent), 'folder count cross');
 const crossQ = crossDoc.getElementById('bgm-idx-ui-q');
 crossQ.value = '收藏目录';
 crossQ.dispatchEvent(new domCross.window.Event('input', { bubbles: true }));
@@ -694,6 +728,8 @@ assert.equal(crossDoc.querySelector('#item_3 .bgm-idx-ui-source').textContent, '
 assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('搜索结果'), 'cross search title');
 crossQ.value = '';
 crossQ.dispatchEvent(new domCross.window.Event('input', { bubbles: true }));
+assert.equal(crossDoc.getElementById('item_3').dataset.bgmState, 'wish', 'cross other item state parsed');
+assert.equal(crossDoc.querySelector('#item_3 .bgm-idx-state').textContent, '想看', 'cross other item state badge');
 crossDoc.querySelector('.bgm-idx-ui-folder-card').click();
 assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('1 个目录'), 'cross folder count');
 assert.ok(!crossDoc.getElementById('item_1').hidden, 'cross folder created item');

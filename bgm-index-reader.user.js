@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.76
+// @version      0.1.77
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1197,6 +1197,11 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   transform: none;
   pointer-events: auto;
 }
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-info="always"] > div[id^="item_character"] > div.bgm-idx-crt-name {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3 {
   margin: 0 !important;
   padding: 0 !important;
@@ -1629,7 +1634,7 @@ html.bgm-idx-dragging * {
   border-radius: 10px;
   background: var(--idx-surface-1);
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   transition: border-color var(--idx-dur-fast) var(--idx-ease), box-shadow var(--idx-dur-fast) var(--idx-ease);
@@ -1666,6 +1671,7 @@ body.bgm-idx-folder-drag-active,
 body.bgm-idx-folder-drag-active * {
   user-select: none !important;
   -webkit-user-select: none !important;
+  touch-action: none !important;
 }
 .bgm-idx-ui-folders.is-folder-sorting .bgm-idx-ui-folder-card {
   transition: transform var(--idx-dur-fast) var(--idx-ease), opacity var(--idx-dur-fast) var(--idx-ease);
@@ -2091,7 +2097,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   display: none !important;
 }
 @media (max-width: 720px) {
-  .browserCrtList.bgm-idx-crt-on {
+  .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 6px !important;
   }
 }
@@ -2656,7 +2663,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   }
 
   function readState(li) {
-    var t = (text($(SEL.collect, li)) + ' ' + text($(SEL.collectBlock, li))).trim();
+    var info = $(SEL.collect, li);
+    if (!info) return 'none';
+    var t = text(info).trim();
+    if (!t) return 'none';
+    if (/未收藏|未収藏|未记录/.test(t)) return 'none';
     if (/在看|観てる|观看中/.test(t)) return 'doing';
     if (/看过|観た|看完/.test(t)) return 'done';
     if (/想看|見たい/.test(t)) return 'wish';
@@ -5045,6 +5056,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="large">大</option>
           </select>
         </label>
+        <label class="bgm-idx-field">
+          <span>信息</span>
+          <select id="bgm-idx-crt-info" aria-label="角色信息显示">
+            <option value="hover">悬停显示</option>
+            <option value="always">常显</option>
+          </select>
+        </label>
         <button type="button" id="bgm-idx-crt-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
         <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-crt-stats" class="bgm-idx-stats" aria-live="polite"></div>
@@ -5054,6 +5072,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var search = $('#bgm-idx-crt-q', crtToolbar);
     var size = $('#bgm-idx-crt-size', crtToolbar);
     if (size) size.value = crt.dataset.bgmCrtSize || 'medium';
+    var infoSel = $('#bgm-idx-crt-info', crtToolbar);
+    if (infoSel) infoSel.value = crt.dataset.bgmCrtInfo || 'hover';
     var stats = $('#bgm-idx-crt-stats', crtToolbar);
     crtFocusBtn = $('#bgm-idx-crt-focus', crtToolbar);
     var crtShutdown = $('#bgm-idx-shutdown', crtToolbar);
@@ -5091,6 +5111,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         saveCloudPrefs({ crtSize: size.value });
       }, { signal: charAc.signal });
     }
+    if (infoSel) {
+      infoSel.addEventListener('change', function () {
+        var next = infoSel.value === 'always' ? 'always' : 'hover';
+        crt.dataset.bgmCrtInfo = next;
+        try { localStorage.setItem('bgm-index-reader:crt-info:v1', next); } catch (e) {}
+        saveCloudPrefs({ crtInfo: next });
+      }, { signal: charAc.signal });
+    }
     render();
   }
 
@@ -5114,6 +5142,16 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       saveCloudPrefs({ crtSize: savedCrtSize });
     }
     crt.dataset.bgmCrtSize = savedCrtSize;
+    var savedCrtInfo = crtPrefs.crtInfo || '';
+    if (!savedCrtInfo) {
+      try { savedCrtInfo = localStorage.getItem('bgm-index-reader:crt-info:v1') || 'hover'; } catch (e) { savedCrtInfo = 'hover'; }
+    }
+    if (savedCrtInfo !== 'always') savedCrtInfo = 'hover';
+    if (!crtPrefs.crtInfo) {
+      try { localStorage.setItem('bgm-index-reader:crt-info:v1', savedCrtInfo); } catch (e) {}
+      saveCloudPrefs({ crtInfo: savedCrtInfo });
+    }
+    crt.dataset.bgmCrtInfo = savedCrtInfo;
     var items = Array.prototype.slice.call(crt.children).filter(function (el) {
       return el.id && /^item_character\d+$/.test(el.id);
     });
@@ -5377,6 +5415,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       li.dataset.uiCount = text($('.stats .num', li));
       li.dataset.uiSource = otherSource;
       li.dataset.uiOther = '1';
+      li.dataset.bgmState = readState(li);
+      renderStateBadge(li);
       li.hidden = true;
       $$('a', li).forEach(function (a) { a.draggable = false; });
       return li;
@@ -5561,6 +5601,19 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         if (folderIdOf(li) === id) n++;
       });
       return n;
+    }
+
+    function statsInFolder(id) {
+      var total = 0;
+      var created = 0;
+      var collected = 0;
+      allItems().forEach(function (li) {
+        if (folderIdOf(li) !== id) return;
+        total++;
+        if (li.dataset.uiSource === 'created') created++;
+        else if (li.dataset.uiSource === 'collected') collected++;
+      });
+      return { total: total, created: created, collected: collected };
     }
 
     function makeBtn(text, primary) {
@@ -5925,7 +5978,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         name.textContent = folder.name;
         var count = document.createElement('span');
         count.className = 'bgm-idx-ui-folder-card-count';
-        count.textContent = countInFolder(folder.id) + ' 个目录';
+        var fstats = statsInFolder(folder.id);
+        count.textContent = '目录' + fstats.total + ' 创建' + fstats.created + ' 收藏' + fstats.collected;
         head.appendChild(name);
         head.appendChild(count);
         var desc = document.createElement('div');
@@ -8328,7 +8382,13 @@ if (isCollectionPage) {
     if (document.getElementById('bgm-idx-disabled-bar')) return;
     var host = null;
     var before = false;
-    if (isUserIndexPage) {
+    var mobile = false;
+    try { mobile = !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches); } catch (e) {}
+    var addRow = mobile ? findAddRelatedRow() : null;
+    if (addRow) {
+      host = addRow;
+      before = false;
+    } else if (isUserIndexPage) {
       host = $('.index-list') || $('#timeline');
       before = true;
     }
@@ -8373,6 +8433,35 @@ if (isCollectionPage) {
     } else {
       host.parentNode.insertBefore(bar, host.nextSibling);
     }
+  }
+
+  function inIndexListItem(el) {
+    var p = el;
+    while (p && p !== document.body) {
+      if (p.classList && p.classList.contains('index-item')) return true;
+      p = p.parentElement;
+    }
+    return false;
+  }
+
+  function findAddRelatedRow() {
+    var scope = document.querySelector('#columnSubjectBrowserA') || document.querySelector('.index-list') || document.body;
+    var links = $$('a[href*="add_related"]', scope);
+    for (var i = 0; i < links.length; i++) {
+      var link = links[i];
+      if (inIndexListItem(link)) continue;
+      var row = link.parentElement;
+      while (row && row !== document.body && /^(SPAN|A|EM|STRONG|TD|TH)$/.test(row.tagName)) row = row.parentElement;
+      if (row && row !== document.body) return row;
+    }
+    var nodes = $$('#columnSubjectBrowserA div, #columnSubjectBrowserA li, #columnSubjectBrowserA p, .index-list div, .index-list li, .index-list p');
+    for (var j = 0; j < nodes.length; j++) {
+      var el = nodes[j];
+      if (el.children.length > 4) continue;
+      if (inIndexListItem(el)) continue;
+      if (/添加新关联/.test(el.textContent || '')) return el;
+    }
+    return null;
   }
 
   function startReader() {
