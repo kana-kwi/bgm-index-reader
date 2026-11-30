@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.96
+// @version      0.1.97
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1232,7 +1232,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-info="always"] > div[id^="item_character"] > div.bgm-idx-crt-name {
   opacity: 1 !important;
   transform: none !important;
-  pointer-events: auto !important;
+
 }
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3 {
   margin: 0 !important;
@@ -1259,7 +1259,8 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   cursor: default !important;
 }
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name h3 a.l,
-.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-extra {
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-extra,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-alias {
   pointer-events: auto !important;
   cursor: pointer !important;
 }
@@ -2312,6 +2313,9 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   margin: 0 !important;
   font-size: 15px !important;
   line-height: 1.35 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 .bgm-idx-person-ghost .prsn_info {
   display: block !important;
@@ -3652,33 +3656,38 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   }
 
   function loadUserIndexFolders() {
+    var cloudData = null;
     var cloud = chiiCloudSettings();
     if (cloud && typeof cloud.get === 'function') {
       try {
         var data = parseStoredJSON(cloud.get(CLOUD_USER_INDEX_KEY));
         if (data && Array.isArray(data.folders) && data.assign && typeof data.assign === 'object' && !Array.isArray(data.assign)) {
-          return { folders: data.folders, assign: data.assign, source: 'cloud' };
+          cloudData = { folders: data.folders, assign: data.assign, source: 'cloud', savedAt: Number(data.savedAt) || 0 };
         }
       } catch (e) {}
     }
+    var localData = null;
     try {
       var local = JSON.parse(localStorage.getItem(USER_INDEX_STORE_KEY) || '{}') || {};
       if (Array.isArray(local.folders)) {
-        return {
+        localData = {
           folders: local.folders,
           assign: local.assign && typeof local.assign === 'object' ? local.assign : {},
-          source: 'local'
+          source: 'local',
+          savedAt: Number(local.savedAt) || 0
         };
       }
     } catch (e) {}
-    return { folders: [], assign: {}, source: 'none' };
+    if (localData && (!cloudData || localData.savedAt >= cloudData.savedAt)) return localData;
+    if (cloudData) return cloudData;
+    return { folders: [], assign: {}, source: 'none', savedAt: 0 };
   }
 
   function saveUserIndexFolders(folders, assign) {
     var cloud = chiiCloudSettings();
     if (!cloud || typeof cloud.update !== 'function') return false;
     var patch = {};
-    patch[CLOUD_USER_INDEX_KEY] = JSON.stringify({ folders: folders, assign: assign });
+    patch[CLOUD_USER_INDEX_KEY] = JSON.stringify({ folders: folders, assign: assign, savedAt: Date.now() });
     try {
       cloud.update(patch);
       if (typeof cloud.save === 'function') cloud.save();
@@ -6094,7 +6103,17 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         if (closest(e.target, '.bgm-idx-crt-act')) return;
         if (Date.now() < crtSuppressClickUntil) return;
         if (closest(e.target, 'a')) return;
-        return;
+        if (closest(e.target, '.bgm-idx-crt-alias')) {
+          var link = $('h3 a.l', item);
+          var href = link && link.getAttribute('href');
+          if (!href) return;
+          e.preventDefault();
+          e.stopPropagation();
+          window.location.href = href;
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
       }, { capture: true, signal: charAc.signal });
       buildCharacterActions(item);
       queueCharacter(item);
@@ -6593,7 +6612,7 @@ readCharMeta(id, 'character', function (meta) {
 
     function saveUserIndexState() {
       try {
-        localStorage.setItem(UI_KEY, JSON.stringify({ q: q, archive: archiveOn, folders: folders, assign: assign, dirOrder: dirOrder, foldersCollapsed: foldersCollapsed }));
+        localStorage.setItem(UI_KEY, JSON.stringify({ q: q, archive: archiveOn, folders: folders, assign: assign, dirOrder: dirOrder, foldersCollapsed: foldersCollapsed, savedAt: Date.now() }));
       } catch (e) {}
       var snap = JSON.stringify({ folders: folders, assign: assign });
       if (snap !== lastCloudSnapshot) {
@@ -9419,6 +9438,8 @@ function addToIndex(indexId) {
       ghost.classList.add('bgm-idx-subj-ghost', 'bgm-idx-person-ghost');
       if (crt.dataset.bgmPrsnView === 'cover') ghost.classList.add('is-cover');
       ghost.classList.remove('is-dragging');
+      ghost.querySelectorAll('.bgm-idx-person-alias, .prsn_info, .comment-box, .rr, .bgm-idx-rel-star, .bgm-idx-prsn-star').forEach(function (el) { el.remove(); });
+      ghost.querySelectorAll('img').forEach(function (img) { img.draggable = false; });
       ghost.style.width = rect.width + 'px';
       ghost.style.height = rect.height + 'px';
       ghost.style.left = rect.left + 'px';

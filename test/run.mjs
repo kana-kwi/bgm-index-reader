@@ -1072,4 +1072,19 @@ assert.equal(dragDoc.querySelector('.bgm-idx-person-ghost'), null, 'ghost remove
 assert.equal(dragItem.style.display, '', 'original card restored after drop');
 domDrag.window.__BGM_IDX_READER_DESTROY__();
 
+const staleCloud = { folders: [], assign: {}, savedAt: 1 };
+const freshLocal = { folders: [{ id: 'f1', name: '季度追番表', desc: '记录' }], assign: { '1': 'f1' }, savedAt: Date.now() };
+const staleCloudHtml = userIndexHtml.replace('window.__cloud = {};', 'window.__cloud = {"bgm-index-reader:user-index":' + JSON.stringify(JSON.stringify(staleCloud)) + '};');
+const domStale = createDomFrom(staleCloudHtml, 'https://bgm.tv/user/kanakwi/index', null, null, 'kanakwi', false, { 'bgm-index-reader:user-index:v1': JSON.stringify(freshLocal) });
+await new Promise((resolve) => setTimeout(resolve, 300));
+const staleDoc = domStale.window.document;
+assert.equal(staleDoc.querySelectorAll('.bgm-idx-ui-folder-card').length, 1, 'fresh local folder kept over stale cloud');
+assert.ok(staleDoc.querySelector('.bgm-idx-ui-folder-card-name').textContent.includes('季度追番表'), 'fresh local folder name');
+staleDoc.querySelector('.bgm-idx-ui-folder-card').click();
+assert.ok(!staleDoc.getElementById('item_1').hidden, 'fresh local assign kept item in folder');
+assert.equal(staleDoc.getElementById('item_2').hidden, true, 'unassigned item hidden in folder view');
+const migrated = JSON.parse(domStale.window.__cloud['bgm-index-reader:user-index']);
+assert.ok(migrated && migrated.savedAt > 1, 'fresh local data migrated to cloud');
+domStale.window.__BGM_IDX_READER_DESTROY__();
+
 console.log('all tests passed');
