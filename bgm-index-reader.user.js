@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.92
+// @version      0.1.93
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -12,6 +12,9 @@
 // @match        https://bgm.tv/subject/*
 // @match        https://bangumi.tv/subject/*
 // @match        https://chii.in/subject/*
+// @match        https://bgm.tv/person/*
+// @match        https://bangumi.tv/person/*
+// @match        https://chii.in/person/*
 // @match        https://bgm.tv/anime/list/*
 // @match        https://bgm.tv/book/list/*
 // @match        https://bgm.tv/music/list/*
@@ -1240,7 +1243,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
 }
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3 a.l {
   color: #fff !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .75);
+  text-shadow: none !important;
   background: rgba(240, 145, 153, .92);
   padding: 1px 6px;
   border-radius: 4px;
@@ -1472,7 +1475,7 @@ html.bgm-idx-dragging * {
   font-size: 11px;
   line-height: 1.35;
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .75);
+  text-shadow: none;
 }
 .browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"].has-cn > div.bgm-idx-crt-name h3 {
   display: none !important;
@@ -2206,10 +2209,28 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 }
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] {
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(var(--idx-prsn-size, 140px), 1fr)) !important;
   gap: 10px !important;
   border: 0 !important;
   background: none !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"][data-bgm-prsn-size="small"] {
+  --idx-prsn-size: 100px;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"][data-bgm-prsn-size="large"] {
+  --idx-prsn-size: 180px;
+}
+@media (max-width: 720px) {
+  .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] {
+    --idx-prsn-size: 90px;
+    gap: 8px !important;
+  }
+  .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"][data-bgm-prsn-size="small"] {
+    --idx-prsn-size: 76px;
+  }
+  .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"][data-bgm-prsn-size="large"] {
+    --idx-prsn-size: 120px;
+  }
 }
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list {
   display: contents !important;
@@ -2269,6 +2290,41 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 }
 .bgm-idx-star-bar[hidden] {
   display: none !important;
+}
+.bgm-idx-erase-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  padding: 4px 0 0;
+}
+.bgm-idx-erase-bar .bgm-idx-erase-count {
+  color: var(--idx-text-3);
+  font-size: 12px;
+}
+#browserItemList.bgm-idx-on > li.item.is-erase-picked,
+#timeline.index-list li.index-item.is-erase-picked {
+  position: relative !important;
+  outline: 2px solid var(--idx-accent) !important;
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+#browserItemList.bgm-idx-on > li.item.is-erase-picked::after,
+#timeline.index-list li.index-item.is-erase-picked::after {
+  content: "✓";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--idx-accent);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
 }
 .bgm-idx-star-bar #bgm-idx-star-bar-note {
   color: var(--idx-text-3);
@@ -4904,6 +4960,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         </label>
         <button type="button" id="bgm-idx-subject-sort" class="bgm-idx-btn" hidden>批量排序</button>
         <button type="button" id="bgm-idx-batch-star" class="bgm-idx-btn" hidden>☆ 批量收录</button>
+        <button type="button" id="bgm-idx-batch-erase" class="bgm-idx-btn" hidden>批量删除</button>
 
         <div id="bgm-idx-chips" class="bgm-idx-chips" aria-live="polite" hidden></div>
         <div id="bgm-idx-stats" class="bgm-idx-stats" aria-live="polite"></div>
@@ -5829,12 +5886,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         if (closest(e.target, '.bgm-idx-crt-act')) return;
         if (Date.now() < crtSuppressClickUntil) return;
         if (closest(e.target, 'a')) return;
-        var link = $('h3 a.l', item);
-        var href = link && link.getAttribute('href');
-        if (!href) return;
-        e.preventDefault();
-        e.stopPropagation();
-        window.location.href = href;
+        return;
       }, { capture: true, signal: charAc.signal });
       buildCharacterActions(item);
       queueCharacter(item);
@@ -6229,31 +6281,25 @@ readCharMeta(id, 'character', function (meta) {
       });
     }
 
+    var collectedLoadSeq = 0;
     function loadMyCollectedIds() {
       if (isOwnPage || !viewerName || typeof window.fetch !== 'function') return;
-      var key = 'bgm-index-reader:my-collected-dirs:v1';
-      try {
-        var cached = JSON.parse(sessionStorage.getItem(key) || 'null');
-        if (cached && cached.ts && Date.now() - cached.ts < 30 * 60 * 1000 && Array.isArray(cached.ids)) {
-          cached.ids.forEach(function (id) { myCollectedIds.add(String(id)); });
-          applyCollectedMarks();
-          return;
-        }
-      } catch (e) {}
+      var seq = ++collectedLoadSeq;
+      var nextIds = new Set();
       var page = 1;
       function fetchNext() {
-        if (page > 40) return;
+        if (seq !== collectedLoadSeq || page > 40) return;
         window.fetch('/user/' + encodeURIComponent(viewerName) + '/index/collect?page=' + page, { credentials: 'same-origin' })
           .then(function (r) { return r.ok ? r.text() : ''; })
           .then(function (html) {
-            if (!html) return;
+            if (seq !== collectedLoadSeq || !html) return;
             var doc = new DOMParser().parseFromString(html, 'text/html');
             var lis = doc.querySelectorAll('.index-list > ul li.index-item, #timeline > ul li.index-item');
             var added = 0;
             lis.forEach(function (li) {
               var id = li.id.replace(/^item_/, '');
-              if (id && !myCollectedIds.has(id)) {
-                myCollectedIds.add(id);
+              if (id && !nextIds.has(id)) {
+                nextIds.add(id);
                 added++;
               }
             });
@@ -6261,7 +6307,7 @@ readCharMeta(id, 'character', function (meta) {
               page++;
               fetchNext();
             } else {
-              try { sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), ids: Array.from(myCollectedIds) })); } catch (e) {}
+              myCollectedIds = nextIds;
               applyCollectedMarks();
             }
           }).catch(function () {});
@@ -6272,6 +6318,11 @@ readCharMeta(id, 'character', function (meta) {
     loadOtherCollection();
     loadUserIndexPages();
     loadMyCollectedIds();
+    var collectedFocusTimer = 0;
+    window.addEventListener('focus', function () {
+      if (collectedFocusTimer) clearTimeout(collectedFocusTimer);
+      collectedFocusTimer = setTimeout(loadMyCollectedIds, 600);
+    }, { signal: ac.signal });
 
     var toolbar = document.createElement('div');
     toolbar.id = 'bgm-idx-toolbar';
@@ -6774,15 +6825,25 @@ readCharMeta(id, 'character', function (meta) {
 
     function deleteSelected() {
       if (!selected.size || deleting) return;
-      var targets = selectedItems();
+      if (isCollectPage) {
+        window.alert('收藏的目录不能删除，请使用取消收藏');
+        return;
+      }
+      var targets = selectedItems().filter(function (li) {
+        return li.dataset.uiSource === 'created';
+      });
+      if (!targets.length) {
+        window.alert('选中的都是收藏目录，不能删除；请使用取消收藏');
+        return;
+      }
       var names = targets.map(function (li) {
         return '「' + (li.dataset.uiTitle || dirIdOf(li)) + '」';
       });
       var lines = names.slice(0, 30).join('\n');
       if (names.length > 30) lines += '\n…等 ' + names.length + ' 个';
-      var missing = selected.size - targets.length;
-      if (missing > 0) lines += '\n另有 ' + missing + ' 个（当前未显示）';
-      if (!window.confirm('确定删除以下 ' + selected.size + ' 个站点目录？此操作不可恢复，删除后文件夹中的记录也会消失：\n\n' + lines)) return;
+      var skipped = selected.size - targets.length;
+      if (skipped > 0) lines += '\n另有 ' + skipped + ' 个（非自建或未显示，不会删除）';
+      if (!window.confirm('确定删除以下 ' + targets.length + ' 个站点目录？此操作不可恢复，删除后文件夹中的记录也会消失：\n\n' + lines)) return;
       runDelete(targets);
     }
 
@@ -6990,7 +7051,7 @@ readCharMeta(id, 'character', function (meta) {
         }, { signal: ac.signal });
         actions.appendChild(pickAll);
         actions.appendChild(archive);
-        if (isOwnPage) actions.appendChild(remove);
+        if (isOwnPage && !isCollectPage) actions.appendChild(remove);
         actions.appendChild(cancelMulti);
       } else if (selecting && folder) {
         title.textContent = '选择目录加入「' + folder.name + '」 · 已选 ' + selected.size;
@@ -7191,7 +7252,7 @@ activeFolder = null;
         return ai - bi;
       });
       var visSet = new Set(visible);
-      var showSource = !!keyword || !!active;
+      var showSource = isOwnPage || !!keyword || !!active;
       items.forEach(function (li) {
         li.hidden = !visSet.has(li);
         syncSourceBadge(li, showSource && visSet.has(li));
@@ -8794,6 +8855,16 @@ function addToIndex(indexId) {
       try { localStorage.setItem('bgm-index-reader:person-view:v1', view); } catch (e) {}
       saveCloudPrefs({ personView: view });
     }
+    var personSize = prefs.personSize || '';
+    if (!/^(small|medium|large)$/.test(personSize)) {
+      try { personSize = localStorage.getItem('bgm-index-reader:person-size:v1') || 'medium'; } catch (e) { personSize = 'medium'; }
+    }
+    if (!/^(small|medium|large)$/.test(personSize)) personSize = 'medium';
+    crt.dataset.bgmPrsnSize = personSize;
+    if (!prefs.personSize) {
+      try { localStorage.setItem('bgm-index-reader:person-size:v1', personSize); } catch (e) {}
+      saveCloudPrefs({ personSize: personSize });
+    }
 
     personToolbar = document.createElement('div');
     personToolbar.id = 'bgm-idx-person-toolbar';
@@ -8806,7 +8877,7 @@ function addToIndex(indexId) {
           <span class="bgm-idx-sr">搜索人物</span>
           <input id="bgm-idx-prsn-q" type="search" placeholder="搜索人物…" autocomplete="off">
         </label>
-        <label class="bgm-idx-field">
+        <label class="bgm-idx-field" id="bgm-idx-prsn-density-wrap">
           <span>密度</span>
           <select id="bgm-idx-prsn-density" aria-label="显示密度">
             <option value="compact">紧凑</option>
@@ -8818,6 +8889,14 @@ function addToIndex(indexId) {
           <select id="bgm-idx-prsn-view" aria-label="人物视图">
             <option value="list">列表</option>
             <option value="cover">封面</option>
+          </select>
+        </label>
+        <label class="bgm-idx-field" id="bgm-idx-prsn-size-wrap">
+          <span>大小</span>
+          <select id="bgm-idx-prsn-size" aria-label="人物封面大小">
+            <option value="small">小</option>
+            <option value="medium" selected>中</option>
+            <option value="large">大</option>
           </select>
         </label>
         <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
@@ -8835,6 +8914,16 @@ function addToIndex(indexId) {
     if (densitySel) densitySel.value = density;
     var viewSel = $('#bgm-idx-prsn-view', personToolbar);
     if (viewSel) viewSel.value = view;
+    var sizeSel = $('#bgm-idx-prsn-size', personToolbar);
+    if (sizeSel) sizeSel.value = personSize;
+    var densityWrap = $('#bgm-idx-prsn-density-wrap', personToolbar);
+    var sizeWrap = $('#bgm-idx-prsn-size-wrap', personToolbar);
+    function syncPersonViewControls() {
+      var cover = crt.dataset.bgmPrsnView === 'cover';
+      if (densityWrap) densityWrap.style.display = cover ? 'none' : '';
+      if (sizeWrap) sizeWrap.style.display = cover ? '' : 'none';
+    }
+    syncPersonViewControls();
     applyPersonOrder();
     personItems = $$('div[id^="item_person"]', crt);
     personItems.forEach(function (item) {
@@ -8876,9 +8965,94 @@ function addToIndex(indexId) {
         if (map[id]) wrap.appendChild(map[id]);
       });
     }
+    var personSaving = false;
+    var personQueuedSave = null;
+    function readPersonOrder(item) {
+      var link = $('a.tb_idx_rlt', item);
+      var n = link ? parseInt(link.getAttribute('order'), 10) : NaN;
+      return isFinite(n) ? n : null;
+    }
+    function savePersonSiteOrder(items, originalItems) {
+      var form = document.getElementById('ModifyRelatedForm');
+      var hasLinks = items.every(function (el) { return !!$('a.tb_idx_rlt', el); });
+      if (!form || !hasLinks) {
+        try { localStorage.setItem('bgm-index-reader:person-order:v1', JSON.stringify(personOrderIds())); } catch (e) {}
+        return;
+      }
+      if (personSaving) {
+        personQueuedSave = { items: items, original: originalItems };
+        return;
+      }
+      var changes = [];
+      items.forEach(function (item, i) {
+        var link = $('a.tb_idx_rlt', item);
+        if (!link) return;
+        var oldOrder = readPersonOrder(item);
+        if (oldOrder === i + 1) return;
+        changes.push({
+          item: item,
+          rlt: item.getAttribute('attr-index-related'),
+          oldOrder: oldOrder,
+          order: i + 1,
+          content: text($('.text', item))
+        });
+      });
+      if (!changes.length) return;
+      personSaving = true;
+      var applied = [];
+      function finish() {
+        personSaving = false;
+        if (personQueuedSave) {
+          var q = personQueuedSave;
+          personQueuedSave = null;
+          savePersonSiteOrder(q.items, q.original);
+        }
+      }
+      function restore() {
+        finish();
+        var wrap = $('.bgm-idx-person-list', crt) || crt;
+        originalItems.forEach(function (item) { wrap.appendChild(item); });
+        personItems = originalItems.slice();
+        if (personRender) personRender();
+        window.alert('排序保存失败，已恢复原顺序');
+      }
+      function rollback() {
+        var pending = applied.slice().reverse();
+        (function nextRollback() {
+          var c = pending.shift();
+          if (!c) {
+            restore();
+            return;
+          }
+          if (c.oldOrder == null) {
+            nextRollback();
+            return;
+          }
+          postRelatedModify(form, { rlt: c.rlt, order: c.oldOrder, content: c.content }).then(nextRollback, nextRollback);
+        })();
+      }
+      function next() {
+        if (applied.length >= changes.length) {
+          finish();
+          return;
+        }
+        var c = changes[applied.length];
+        postRelatedModify(form, c).then(function () {
+          applied.push(c);
+          var link = $('a.tb_idx_rlt', c.item);
+          if (link) link.setAttribute('order', String(c.order));
+          next();
+        }, rollback);
+      }
+      next();
+    }
     var personDrag = null;
     var personScrollLock = null;
     var personSuppressClickUntil = 0;
+    function personListItems() {
+      var wrap = $('.bgm-idx-person-list', crt) || crt;
+      return Array.prototype.slice.call(wrap.querySelectorAll('div[id^="item_person"]'));
+    }
     function cancelPersonDrag() {
       if (!personDrag) return;
       if (personDrag.timer) clearTimeout(personDrag.timer);
@@ -8890,52 +9064,57 @@ function addToIndex(indexId) {
     }
     function clearPersonDrag(state) {
       document.documentElement.classList.remove('bgm-idx-dragging');
+      removeSubjectDragFrame();
       if (personScrollLock) {
         document.removeEventListener('touchmove', personScrollLock);
         personScrollLock = null;
       }
       if (!state) return;
+      if (state.ghost && state.ghost.parentNode) state.ghost.parentNode.removeChild(state.ghost);
+      state.ghost = null;
       if (state.placeholder && state.placeholder.parentNode) state.placeholder.remove();
       state.placeholder = null;
-      state.item.classList.remove('is-dragging');
-      state.item.style.removeProperty('position');
-      state.item.style.removeProperty('width');
-      state.item.style.removeProperty('height');
-      state.item.style.removeProperty('left');
-      state.item.style.removeProperty('top');
-      state.item.style.removeProperty('z-index');
+      if (state.item) state.item.classList.remove('is-dragging');
       personDrag = null;
+    }
+    function beginPersonDrag(state) {
+      state.active = true;
+      state.original = personListItems();
+      var rect = state.item.getBoundingClientRect();
+      state.offsetX = state.x - rect.left;
+      state.offsetY = state.y - rect.top;
+      var ph = document.createElement('div');
+      ph.className = 'bgm-idx-crt-placeholder';
+      ph.style.width = rect.width + 'px';
+      ph.style.height = rect.height + 'px';
+      state.item.parentNode.insertBefore(ph, state.item);
+      state.placeholder = ph;
+      var ghost = state.item.cloneNode(true);
+      ghost.classList.add('bgm-idx-subj-ghost');
+      ghost.classList.remove('is-dragging');
+      ghost.style.width = rect.width + 'px';
+      ghost.style.height = rect.height + 'px';
+      ghost.style.left = rect.left + 'px';
+      ghost.style.top = rect.top + 'px';
+      document.body.appendChild(ghost);
+      state.ghost = ghost;
+      state.item.classList.add('is-dragging');
+      document.documentElement.classList.add('bgm-idx-dragging');
+      try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
+      if (state.pointerType !== 'mouse' && !personScrollLock) {
+        personScrollLock = function (ev) { if (ev.cancelable) ev.preventDefault(); };
+        document.addEventListener('touchmove', personScrollLock, { passive: false });
+      }
     }
     function onPersonPointerDown(e) {
       var item = closest(e.target, 'div[id^="item_person"]');
       if (!item || !crt.contains(item)) return;
       cancelPersonDrag();
-      var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: 0, active: false, placeholder: null };
+      var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, timer: 0, active: false, target: null, ghost: null, placeholder: null };
       state.timer = setTimeout(function () {
         if (personDrag !== state) return;
         state.timer = 0;
-        state.active = true;
-        var rect = item.getBoundingClientRect();
-        state.offsetX = state.x - rect.left;
-        state.offsetY = state.y - rect.top;
-        var ph = document.createElement('div');
-        ph.className = 'bgm-idx-crt-placeholder';
-        ph.style.width = rect.width + 'px';
-        ph.style.height = rect.height + 'px';
-        item.parentNode.insertBefore(ph, item);
-        state.placeholder = ph;
-        item.classList.add('is-dragging');
-        item.style.setProperty('position', 'fixed', 'important');
-        item.style.setProperty('width', rect.width + 'px', 'important');
-        item.style.setProperty('height', rect.height + 'px', 'important');
-        item.style.setProperty('left', rect.left + 'px', 'important');
-        item.style.setProperty('top', rect.top + 'px', 'important');
-        item.style.setProperty('z-index', '100', 'important');
-        document.documentElement.classList.add('bgm-idx-dragging');
-        if (e.pointerType !== 'mouse' && !personScrollLock) {
-          personScrollLock = function (ev) { if (ev.cancelable) ev.preventDefault(); };
-          document.addEventListener('touchmove', personScrollLock, { passive: false });
-        }
+        beginPersonDrag(state);
       }, 380);
       personDrag = state;
     }
@@ -8946,30 +9125,44 @@ function addToIndex(indexId) {
         if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 8) cancelPersonDrag();
         return;
       }
-      e.preventDefault();
-      state.item.style.setProperty('left', (e.clientX - state.offsetX) + 'px', 'important');
-      state.item.style.setProperty('top', (e.clientY - state.offsetY) + 'px', 'important');
-      var over = document.elementFromPoint(e.clientX, e.clientY);
-      var target = over ? closest(over, 'div[id^="item_person"]') : null;
-      if (!target || target === state.item) return;
-      var rect = target.getBoundingClientRect();
-      var after = e.clientY > rect.top + rect.height / 2;
-      var ph = state.placeholder;
-      if (after) {
-        if (ph.nextElementSibling !== target) target.parentNode.insertBefore(ph, target.nextElementSibling);
-      } else if (ph.previousElementSibling !== target) {
-        target.parentNode.insertBefore(ph, target);
+      if (e.cancelable) e.preventDefault();
+      if (state.ghost) {
+        state.ghost.style.left = (e.clientX - state.offsetX) + 'px';
+        state.ghost.style.top = (e.clientY - state.offsetY) + 'px';
       }
+      var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
+      var target = findBestDropTarget(ghostRect, personListItems(), state.item);
+      if (!target) {
+        state.target = null;
+        removeSubjectDragFrame();
+        return;
+      }
+      var targetRect = target.getBoundingClientRect();
+      var mode = dropModeFor(ghostRect, targetRect);
+      state.target = { item: target, mode: mode };
+      showSubjectDragFrame(targetRect, mode);
     }
     function onPersonPointerUp() {
       var state = personDrag;
       if (!state) return;
       if (!state.active) { cancelPersonDrag(); return; }
-      var ph = state.placeholder;
-      if (ph && ph.parentNode) ph.parentNode.insertBefore(state.item, ph);
+      personDrag = null;
+      if (state.timer) clearTimeout(state.timer);
       personSuppressClickUntil = Date.now() + 150;
+      var original = state.original || [];
+      var target = state.target;
+      removeSubjectDragFrame();
       clearPersonDrag(state);
-      savePersonOrder();
+      if (target && target.item && target.item !== state.item && target.item.parentNode === state.item.parentNode) {
+        if (target.mode === 'swap') swapNodes(state.item, target.item);
+        else if (target.mode === 'before') state.item.parentNode.insertBefore(state.item, target.item);
+        else state.item.parentNode.insertBefore(state.item, target.item.nextSibling);
+      }
+      var items = personListItems();
+      personItems = items;
+      if (personRender) personRender();
+      if (original.length) savePersonSiteOrder(items, original);
+      else savePersonOrder();
     }
     function onPersonPointerCancel() {
       var state = personDrag;
@@ -9014,6 +9207,15 @@ function addToIndex(indexId) {
         crt.dataset.bgmPrsnView = next;
         try { localStorage.setItem('bgm-index-reader:person-view:v1', next); } catch (e) {}
         saveCloudPrefs({ personView: next });
+        syncPersonViewControls();
+      }, { signal: personAc.signal });
+    }
+    if (sizeSel) {
+      sizeSel.addEventListener('change', function () {
+        var next = /^(small|medium|large)$/.test(sizeSel.value) ? sizeSel.value : 'medium';
+        crt.dataset.bgmPrsnSize = next;
+        try { localStorage.setItem('bgm-index-reader:person-size:v1', next); } catch (e) {}
+        saveCloudPrefs({ personSize: next });
       }, { signal: personAc.signal });
     }
 
@@ -9315,10 +9517,117 @@ function addToIndex(indexId) {
       updateBar();
     }
 
+    function setupBatchErase() {
+      if (isOtherDirectory || isCollectionPage) return;
+      var btn = $('#bgm-idx-batch-erase', toolbar);
+      if (!btn) return;
+      var hasErase = getItems().some(function (li) {
+        return li.querySelector('a[href*="/index/related/"][href*="erase"]');
+      });
+      if (!hasErase) return;
+      btn.hidden = false;
+      var erasePick = false;
+      var picked = new Set();
+      var bar = null;
+      function updateBar() {
+        if (!bar) return;
+        var label = bar.querySelector('.bgm-idx-erase-count');
+        var del = bar.querySelector('.bgm-idx-erase-do');
+        if (label) label.textContent = '已选 ' + picked.size;
+        if (del) del.disabled = !picked.size;
+      }
+      function exitErase() {
+        erasePick = false;
+        picked.forEach(function (li) { li.classList.remove('is-erase-picked'); });
+        picked.clear();
+        if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+        bar = null;
+        btn.setAttribute('aria-pressed', 'false');
+      }
+      function enterErase() {
+        if (erasePick) { exitErase(); return; }
+        erasePick = true;
+        btn.setAttribute('aria-pressed', 'true');
+        bar = document.createElement('div');
+        bar.className = 'bgm-idx-star-bar bgm-idx-erase-bar';
+        bar.innerHTML = '<span class="bgm-idx-erase-count">已选 0</span>' +
+          '<button type="button" class="bgm-idx-btn bgm-idx-erase-all">全选</button>' +
+          '<button type="button" class="bgm-idx-btn is-primary bgm-idx-erase-do" disabled>删除关联</button>' +
+          '<button type="button" class="bgm-idx-btn bgm-idx-erase-cancel">取消</button>';
+        var sub = $('.bgm-idx-row-sub', toolbar);
+        (sub || toolbar).appendChild(bar);
+        bar.querySelector('.bgm-idx-erase-all').addEventListener('click', function () {
+          var targets = getItems().filter(function (li) {
+            return li.querySelector('a[href*="/index/related/"][href*="erase"]');
+          });
+          var all = targets.every(function (li) { return picked.has(li); });
+          targets.forEach(function (li) {
+            if (all) {
+              picked.delete(li);
+              li.classList.remove('is-erase-picked');
+            } else {
+              picked.add(li);
+              li.classList.add('is-erase-picked');
+            }
+          });
+          updateBar();
+        });
+        bar.querySelector('.bgm-idx-erase-cancel').addEventListener('click', exitErase);
+        bar.querySelector('.bgm-idx-erase-do').addEventListener('click', doErase);
+      }
+      function doErase() {
+        var targets = Array.from(picked).filter(function (li) { return li.isConnected; });
+        if (!targets.length) return;
+        if (!window.confirm('确定删除选中的 ' + targets.length + ' 个条目的关联？此操作不可恢复。')) return;
+        exitErase();
+        var ok = 0;
+        var fail = 0;
+        (function next() {
+          var li = targets.shift();
+          if (!li) {
+            if (statsEl) statsEl.hidden = false;
+            applyState();
+            if (fail) window.alert('已删除 ' + ok + ' 个，失败 ' + fail + ' 个');
+            return;
+          }
+          var link = li.querySelector('a[href*="/index/related/"][href*="erase"]');
+          if (!link) {
+            fail++;
+            next();
+            return;
+          }
+          window.fetch(link.getAttribute('href'), { credentials: 'same-origin' })
+            .then(function (r) { if (r.ok) { ok++; li.remove(); } else { fail++; } })
+            .catch(function () { fail++; })
+            .then(next);
+        })();
+      }
+      btn.addEventListener('click', enterErase, { signal: ac.signal });
+      list.addEventListener('click', function (e) {
+        if (!erasePick) return;
+        var li = closest(e.target, 'li.item');
+        if (!li || li.classList.contains('bgm-idx-group')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (picked.has(li)) {
+          picked.delete(li);
+          li.classList.remove('is-erase-picked');
+        } else {
+          picked.add(li);
+          li.classList.add('is-erase-picked');
+        }
+        updateBar();
+      }, { capture: true, signal: ac.signal });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && erasePick) exitErase();
+      }, { signal: ac.signal });
+    }
+
     applyState();
     bind();
     bindSubjectSort();
     setupDirectoryStars();
+    setupBatchErase();
 
     if (window.MutationObserver) {
       observer = new MutationObserver(function (records) {

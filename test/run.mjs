@@ -383,9 +383,21 @@ assert.equal(personCrt.dataset.bgmPrsnDensity, 'relaxed', 'person density relaxe
 const personView = personDoc.getElementById('bgm-idx-prsn-view');
 assert.ok(personView, 'person view control exists');
 assert.equal(personCrt.dataset.bgmPrsnView, 'list', 'person list view by default');
+const prsnDensityWrap = personDoc.getElementById('bgm-idx-prsn-density-wrap');
+const prsnSizeWrap = personDoc.getElementById('bgm-idx-prsn-size-wrap');
+assert.ok(prsnSizeWrap, 'person size field exists');
+assert.equal(prsnSizeWrap.style.display, 'none', 'person size hidden in list view');
 change(domPerson.window, personView, 'cover');
 assert.equal(personCrt.dataset.bgmPrsnView, 'cover', 'person cover view enabled');
+assert.equal(prsnSizeWrap.style.display, '', 'person size shown in cover view');
+assert.equal(prsnDensityWrap.style.display, 'none', 'person density hidden in cover view');
+const prsnSize = personDoc.getElementById('bgm-idx-prsn-size');
+assert.ok(prsnSize, 'person size control exists');
+change(domPerson.window, prsnSize, 'large');
+assert.equal(personCrt.dataset.bgmPrsnSize, 'large', 'person cover size switched');
 change(domPerson.window, personView, 'list');
+assert.equal(prsnSizeWrap.style.display, 'none', 'person size hidden after back to list');
+assert.equal(prsnDensityWrap.style.display, '', 'person density restored in list view');
 const personFocus = personDoc.getElementById('bgm-idx-prsn-focus');
 assert.ok(personFocus, 'person focus button exists');
 personFocus.click();
@@ -517,6 +529,106 @@ opsBtn.click();
 assert.ok(!userDoc.querySelector('.bgm-idx-ui-section-actions').classList.contains('is-open'), 'user index ops close');
 domUser.window.__BGM_IDX_READER_DESTROY__();
 assert.equal(userDoc.getElementById('bgm-idx-toolbar'), null, 'user index toolbar removed');
+
+function enterMulti(dom) {
+  var doc = dom.window.document;
+  var actions = [...doc.querySelectorAll('.bgm-idx-ui-section-actions button')];
+  var btn = actions.find((b) => b.textContent.trim() === '多选');
+  assert.ok(btn, 'multi select entry exists: ' + actions.map((b) => b.textContent.trim()).join(','));
+  btn.click();
+  return doc;
+}
+
+const collectPageHtml = userIndexHtml;
+const domCollectPage = createDomFrom(collectPageHtml, 'https://bgm.tv/user/kanakwi/index/collect');
+const collectPageDoc = domCollectPage.window.document;
+const collectActions = [...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent.trim());
+assert.ok(!collectActions.some((t) => t.indexOf('删除') === 0), 'collect page hides delete action');
+const collectMulti = [...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '多选');
+assert.ok(collectMulti, 'collect page multi select entry');
+collectMulti.click();
+const collectBox = collectPageDoc.querySelector('#item_1 .bgm-idx-ui-select');
+assert.ok(collectBox && !collectBox.hidden, 'collect page select box shown');
+collectBox.click();
+const collectAfterPick = [...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent.trim());
+assert.ok(!collectAfterPick.some((t) => t.indexOf('删除') === 0), 'collect page still hides delete after selection');
+assert.ok(collectAfterPick.some((t) => t.indexOf('归档（1）') === 0), 'collect page archive remains available');
+domCollectPage.window.__BGM_IDX_READER_DESTROY__();
+
+const domOtherIndex = createDomFrom(userIndexHtml, 'https://bgm.tv/user/steeto/index');
+const otherIndexDoc = domOtherIndex.window.document;
+const otherActions = [...otherIndexDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent.trim());
+assert.ok(otherActions.some((t) => t.indexOf('批量归档') === 0), 'other user index keeps archive action');
+assert.ok(!otherActions.some((t) => t.indexOf('删除') === 0), 'other user index hides delete action');
+domOtherIndex.window.__BGM_IDX_READER_DESTROY__();
+
+const domOwnDelete = createDomFrom(userIndexHtml, 'https://bgm.tv/user/kanakwi/index');
+const ownDeleteDoc = enterMulti(domOwnDelete);
+const ownBox = ownDeleteDoc.querySelector('#item_1 .bgm-idx-ui-select');
+assert.ok(ownBox && !ownBox.hidden, 'own index select box shown');
+ownBox.click();
+const ownActions = [...ownDeleteDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent.trim());
+assert.ok(ownActions.some((t) => t === '删除（1）'), 'own index delete action enabled');
+let deleteConfirmMessage = '';
+domOwnDelete.window.confirm = (msg) => { deleteConfirmMessage = String(msg); return false; };
+[...ownDeleteDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '删除（1）').click();
+assert.ok(deleteConfirmMessage.includes('站点目录'), 'delete confirm mentions site directories');
+domOwnDelete.window.__BGM_IDX_READER_DESTROY__();
+
+let collectedPageCalls = 0;
+let collectedPageIds = ['1'];
+const collectedIndexFetch = (url) => {
+  if (String(url).indexOf('/user/kanakwi/index/collect') === 0) {
+    collectedPageCalls++;
+    const lis = collectedPageIds.map((id) => '<li id="item_' + id + '" class="index-item"><a class="l" href="/index/' + id + '">目录' + id + '</a></li>').join('');
+    return Promise.resolve({
+      ok: true,
+      text: () => Promise.resolve('<html><body><div class="index-list"><ul>' + lis + '</ul></div></body></html>')
+    });
+  }
+  return Promise.resolve({ ok: true, text: () => Promise.resolve('') });
+};
+const domCollectedMarks = createDomFrom(userIndexHtml, 'https://bgm.tv/user/steeto/index', null, collectedIndexFetch, 'kanakwi');
+await new Promise((resolve) => setTimeout(resolve, 300));
+const markedDoc = domCollectedMarks.window.document;
+assert.ok(collectedPageCalls > 0, 'collected ids fetched for other user index');
+assert.ok(markedDoc.querySelector('#item_1 .bgm-idx-ui-file-btn').classList.contains('is-collected'), 'collected item marked');
+assert.ok(!markedDoc.querySelector('#item_2 .bgm-idx-ui-file-btn').classList.contains('is-collected'), 'uncollected item not marked');
+collectedPageIds = [];
+domCollectedMarks.window.dispatchEvent(new domCollectedMarks.window.Event('focus'));
+await new Promise((resolve) => setTimeout(resolve, 800));
+assert.ok(!markedDoc.querySelector('#item_1 .bgm-idx-ui-file-btn').classList.contains('is-collected'), 'collected mark refreshed to empty on focus');
+domCollectedMarks.window.__BGM_IDX_READER_DESTROY__();
+
+const eraseFixture = fixture.replace(/<a href="#">删除关联<\/a>/g, '<a href="/index/related/erase?related_id=1&amp;cat=2&amp;gh=x">删除关联</a>');
+let eraseCalls = [];
+const eraseFetch = (url) => {
+  eraseCalls.push(String(url));
+  return Promise.resolve({ ok: true, text: () => Promise.resolve('') });
+};
+const domErase = createDomFrom(eraseFixture, 'https://bgm.tv/index/38581', null, eraseFetch, 'kanakwi');
+const eraseDoc = domErase.window.document;
+const eraseBtn = eraseDoc.getElementById('bgm-idx-batch-erase');
+assert.ok(eraseBtn && !eraseBtn.hidden, 'batch erase button shown when erase links exist');
+eraseBtn.click();
+let eraseBar = eraseDoc.querySelector('.bgm-idx-erase-bar');
+assert.ok(eraseBar, 'erase bar appears');
+const eraseItem = eraseDoc.getElementById('item_1');
+eraseItem.click();
+assert.ok(eraseItem.classList.contains('is-erase-picked'), 'erase item picked');
+assert.ok(eraseBar.querySelector('.bgm-idx-erase-count').textContent.includes('1'), 'erase count updates');
+eraseBar.querySelector('.bgm-idx-erase-all').click();
+assert.equal(eraseDoc.querySelectorAll('li.item.is-erase-picked').length, 7, 'erase all picks every item');
+eraseBar.querySelector('.bgm-idx-erase-cancel').click();
+assert.equal(eraseDoc.querySelector('.bgm-idx-erase-bar'), null, 'erase bar canceled');
+eraseBtn.click();
+eraseDoc.getElementById('item_1').click();
+eraseDoc.querySelector('.bgm-idx-erase-do').click();
+await new Promise((resolve) => setTimeout(resolve, 300));
+const eraseRequests = eraseCalls.filter((u) => u.indexOf('/index/related/erase') >= 0);
+assert.equal(eraseRequests.length, 1, 'erase request sent');
+assert.equal(eraseDoc.getElementById('item_1'), null, 'erased item removed');
+domErase.window.__BGM_IDX_READER_DESTROY__();
 
 const subjectHtml = `<!DOCTYPE html><html><body><div id="dock"><a href="/user/kanakwi">kanakwi</a></div><div id="subject_summary">summary</div></body></html>`;
 let lastSubjectPost = null;
