@@ -671,9 +671,12 @@ assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:
 const addRowHtml = `<!DOCTYPE html><html><body>
 <div id="columnSubjectBrowserA" class="column">
   <div class="grp_box clearit"><h1>我的目录</h1></div>
-  <div class="menu_box clearit"><a href="/index/123/edit">编辑目录</a> | <a href="/index/123/add_related">添加新关联</a></div>
-  <div id="browserTools" class="clearit"><ul id="browserTypeSelector"></ul></div>
-  <ul id="browserItemList"></ul>
+  <div class="segment-container">
+    <div id="indexCatBox"><ul class="cat"><li><a href="/index/123">全部 8</a></li><li><a href="/index/123?cat=character">角色 8</a></li></ul></div>
+    <div class="flex-auto"><a href="#TB_inline?tb&amp;inlineId=newIndexRelated" title="添加关联条目">+添加新关联</a></div>
+  </div>
+  <h2 class="subtitle">角色</h2>
+  <div class="browserCrtList"></div>
 </div>
 </body></html>`;
 const domDisabledMobile = createDomFrom(addRowHtml, 'https://bgm.tv/index/123', null, null, 'kanakwi', true, null, true);
@@ -681,7 +684,23 @@ await new Promise((resolve) => setTimeout(resolve, 120));
 const mobileDoc = domDisabledMobile.window.document;
 const mobileBar = mobileDoc.getElementById('bgm-idx-disabled-bar');
 assert.ok(mobileBar, 'mobile disabled bar mounted');
-assert.equal(mobileBar.previousElementSibling, mobileDoc.querySelector('.menu_box'), 'mobile disabled bar follows add_related row');
+assert.equal(mobileBar.previousElementSibling, mobileDoc.querySelector('.segment-container'), 'mobile disabled bar follows add_related row');
+
+const otherDirHtml = `<!DOCTYPE html><html><body>
+<div id="columnSubjectBrowserA" class="column">
+  <div class="segment-container">
+    <div id="indexCatBox"><ul class="cat"><li><a href="/index/456?cat=character">角色 3</a></li></ul></div>
+    <div class="flex-auto"></div>
+  </div>
+  <div class="browserCrtList"></div>
+</div>
+</body></html>`;
+const domDisabledOther = createDomFrom(otherDirHtml, 'https://bgm.tv/index/456', null, null, 'kanakwi', true, null, true);
+await new Promise((resolve) => setTimeout(resolve, 120));
+const otherDirDoc = domDisabledOther.window.document;
+const otherDirBar = otherDirDoc.getElementById('bgm-idx-disabled-bar');
+assert.ok(otherDirBar, 'other directory disabled bar mounted');
+assert.equal(otherDirBar.previousElementSibling, otherDirDoc.querySelector('.segment-container'), 'other directory bar follows tab row');
 
 const listAddHtml = `<!DOCTYPE html><html><body>
 <div id="timeline" class="index-list"><ul>

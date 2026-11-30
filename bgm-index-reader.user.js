@@ -8384,7 +8384,7 @@ if (isCollectionPage) {
     var before = false;
     var mobile = false;
     try { mobile = !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches); } catch (e) {}
-    var addRow = mobile ? findAddRelatedRow() : null;
+    var addRow = mobile ? findTabRow() : null;
     if (addRow) {
       host = addRow;
       before = false;
@@ -8435,31 +8435,21 @@ if (isCollectionPage) {
     }
   }
 
-  function inIndexListItem(el) {
-    var p = el;
-    while (p && p !== document.body) {
-      if (p.classList && p.classList.contains('index-item')) return true;
-      p = p.parentElement;
-    }
-    return false;
-  }
-
-  function findAddRelatedRow() {
-    var scope = document.querySelector('#columnSubjectBrowserA') || document.querySelector('.index-list') || document.body;
-    var links = $$('a[href*="add_related"]', scope);
-    for (var i = 0; i < links.length; i++) {
-      var link = links[i];
-      if (inIndexListItem(link)) continue;
-      var row = link.parentElement;
-      while (row && row !== document.body && /^(SPAN|A|EM|STRONG|TD|TH)$/.test(row.tagName)) row = row.parentElement;
+  function findTabRow() {
+    var add = document.querySelector('a[title="添加关联条目"]') || document.querySelector('a[href*="newIndexRelated"]');
+    if (add) {
+      var seg = add.closest ? add.closest('.segment-container') : null;
+      if (seg) return seg;
+      var row = add.parentElement;
+      while (row && row !== document.body && /^(SPAN|A|EM|STRONG)$/.test(row.tagName)) row = row.parentElement;
       if (row && row !== document.body) return row;
     }
-    var nodes = $$('#columnSubjectBrowserA div, #columnSubjectBrowserA li, #columnSubjectBrowserA p, .index-list div, .index-list li, .index-list p');
-    for (var j = 0; j < nodes.length; j++) {
-      var el = nodes[j];
-      if (el.children.length > 4) continue;
-      if (inIndexListItem(el)) continue;
-      if (/添加新关联/.test(el.textContent || '')) return el;
+    var seg2 = document.querySelector('#columnSubjectBrowserA .segment-container') || document.querySelector('.segment-container');
+    if (seg2) return seg2;
+    var links = $$('a[href*="cat=character"]');
+    for (var i = 0; i < links.length; i++) {
+      var ul = links[i].closest ? links[i].closest('ul') : null;
+      if (ul && ul.parentElement) return ul.parentElement;
     }
     return null;
   }
