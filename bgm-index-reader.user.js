@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.79
+// @version      0.1.80
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1172,6 +1172,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   border: 0 !important;
   border-radius: 6px;
   background: var(--idx-surface-2) !important;
+  touch-action: none;
 }
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"]::after {
   content: none !important;
@@ -4029,17 +4030,31 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       subjectDragFrame = null;
     }
 
-    function showSubjectDragFrame(rect) {
+    function showSubjectDragFrame(rect, after, sameRow) {
       if (!subjectDragFrame) {
         subjectDragFrame = document.createElement('div');
         subjectDragFrame.className = 'bgm-idx-ui-drop-frame';
         subjectDragFrame.setAttribute('aria-hidden', 'true');
         document.body.appendChild(subjectDragFrame);
       }
-      subjectDragFrame.style.left = rect.left + 'px';
-      subjectDragFrame.style.top = rect.top + 'px';
-      subjectDragFrame.style.width = rect.width + 'px';
-      subjectDragFrame.style.height = rect.height + 'px';
+      if (after == null || sameRow == null) {
+        subjectDragFrame.style.left = rect.left + 'px';
+        subjectDragFrame.style.top = rect.top + 'px';
+        subjectDragFrame.style.width = rect.width + 'px';
+        subjectDragFrame.style.height = rect.height + 'px';
+        return;
+      }
+      if (sameRow) {
+        subjectDragFrame.style.left = (after ? rect.left + rect.width / 2 : rect.left) + 'px';
+        subjectDragFrame.style.top = rect.top + 'px';
+        subjectDragFrame.style.width = (rect.width / 2) + 'px';
+        subjectDragFrame.style.height = rect.height + 'px';
+      } else {
+        subjectDragFrame.style.left = rect.left + 'px';
+        subjectDragFrame.style.top = (after ? rect.top + rect.height / 2 : rect.top) + 'px';
+        subjectDragFrame.style.width = rect.width + 'px';
+        subjectDragFrame.style.height = (rect.height / 2) + 'px';
+      }
     }
 
     var touchSort = false;
@@ -4124,8 +4139,12 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         }
         var rect = target.getBoundingClientRect();
         var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
-        state.target = { item: target, after: (ghostRect.top + ghostRect.height / 2) > (rect.top + rect.height / 2) };
-        showSubjectDragFrame(rect);
+        var sameRow = Math.abs(rect.top - ghostRect.top) < rect.height * 0.5;
+        var after = sameRow
+          ? (ghostRect.left + ghostRect.width / 2) > (rect.left + rect.width * 0.6)
+          : (ghostRect.top + ghostRect.height / 2) > (rect.top + rect.height / 2);
+        state.target = { item: target, after: after };
+        showSubjectDragFrame(rect, after, sameRow);
       }, { passive: false, signal: ac.signal });
 
       document.addEventListener('pointerup', function () {
