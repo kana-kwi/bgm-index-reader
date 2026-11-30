@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.90
+// @version      0.1.91
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1235,7 +1235,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3 a.l {
   color: #fff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .75);
-  background: rgba(0, 0, 0, .5);
+  background: rgba(240, 145, 153, .92);
   padding: 1px 6px;
   border-radius: 4px;
   box-decoration-break: clone;
@@ -1468,12 +1468,29 @@ html.bgm-idx-dragging * {
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .75);
 }
+.browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"].has-cn > div.bgm-idx-crt-name h3 {
+  display: none !important;
+}
+.browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-alias {
+  display: inline-block;
+  background: rgba(240, 145, 153, .92);
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  font-size: 12px;
+}
 .bgm-idx-crt-extra {
   display: none;
   margin-top: 2px;
   font-size: 12px;
   line-height: 1.4;
   color: var(--idx-text-3);
+  text-decoration: none;
+}
+a.bgm-idx-crt-extra:hover {
+  color: var(--idx-accent);
+  text-decoration: underline;
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
   display: grid !important;
@@ -1535,6 +1552,9 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
   color: var(--idx-text-3) !important;
   text-shadow: none !important;
   font-size: 12px !important;
+  background: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] .bgm-idx-crt-extra {
   display: block;
@@ -2881,7 +2901,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   var charMetaCache = {};
 
   function readCharMeta(id, kind, cb) {
-    var key = 'bgm-index-reader:crt-meta:v1:' + kind + ':' + id;
+    var key = 'bgm-index-reader:crt-meta:v2:' + kind + ':' + id;
     if (charMetaCache[key]) {
       cb(charMetaCache[key]);
       return;
@@ -2894,7 +2914,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       return;
     }
     if (typeof window.fetch !== 'function') return;
-    var result = { nameCn: '', source: '' };
+    var result = { nameCn: '', source: '', sourceId: '', sourceTitle: '' };
     var apiUrl = (kind === 'person' ? 'https://api.bgm.tv/v0/persons/' : 'https://api.bgm.tv/v0/characters/') + id;
     var detailUrl = (kind === 'person' ? '/person/' : '/character/') + id;
     var pApi = window.fetch(apiUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
@@ -2920,15 +2940,26 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         var links = doc.querySelectorAll('#columnCrtA a[href^="/subject/"], #columnCrtB a[href^="/subject/"]');
         for (var k = 0; k < links.length; k++) {
           var t = (links[k].textContent || '').trim();
-          if (t) {
-            result.source = t;
-            break;
-          }
+          if (!t) continue;
+          var href = links[k].getAttribute('href') || '';
+          var m = href.match(/\/subject\/(\d+)/);
+          result.source = t;
+          result.sourceId = m ? m[1] : '';
+          result.sourceTitle = t;
+          break;
         }
       }
-      charMetaCache[key] = result;
-      try { sessionStorage.setItem(key, JSON.stringify(result)); } catch (e) {}
-      cb(result);
+      var pSubject = result.sourceId
+        ? window.fetch('https://api.bgm.tv/v0/subjects/' + result.sourceId)
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; })
+        : Promise.resolve(null);
+      return pSubject.then(function (sj) {
+        if (sj && String(sj.name_cn || '').trim()) result.sourceTitle = String(sj.name_cn).trim();
+        charMetaCache[key] = result;
+        try { sessionStorage.setItem(key, JSON.stringify(result)); } catch (e) {}
+        cb(result);
+      });
     });
   }
 
@@ -4503,6 +4534,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     list.dataset.bgmGridInfo = state.gridInfo;
     list.classList.toggle('bgm-idx-show-staff', !!state.showStaff);
     var all = getItems();
+    all.forEach(function (li) { if (!li.dataset.bgmParsed) parseItem(li); });
     applyCachedMyRatings(all);
     if (!isCollectionPage) applyCachedRatings(all);
     all.forEach(renderScore);
@@ -5598,6 +5630,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var search = $('#bgm-idx-crt-q', crtToolbar);
     var size = $('#bgm-idx-crt-size', crtToolbar);
     if (size) size.value = crt.dataset.bgmCrtSize || 'medium';
+    var sizeWrap = size ? size.closest('.bgm-idx-field') : null;
+    function syncCrtViewControls() {
+      if (sizeWrap) sizeWrap.style.display = crt.dataset.bgmCrtView === 'list' ? 'none' : '';
+    }
+    syncCrtViewControls();
     var crtViewSel = $('#bgm-idx-crt-view', crtToolbar);
     if (crtViewSel) crtViewSel.value = crt.dataset.bgmCrtView === 'list' ? 'list' : 'grid';
     var infoSel = $('#bgm-idx-crt-info', crtToolbar);
@@ -5621,7 +5658,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           item.dataset.bgmCrtName,
           nameLink && nameLink.dataset.bgmCrtOriginalName,
           text(nameLink),
-          text(item.querySelector('.bgm-idx-crt-alias'))
+          text(item.querySelector('.bgm-idx-crt-alias')),
+          text(item.querySelector('.bgm-idx-crt-extra'))
         ].join(' '));
         var hide = tokens.some(function (t) { return name.indexOf(t) < 0; });
         item.hidden = hide;
@@ -5654,6 +5692,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         crt.dataset.bgmCrtView = next;
         try { localStorage.setItem('bgm-index-reader:crt-view:v1', next); } catch (e) {}
         saveCloudPrefs({ crtView: next });
+        syncCrtViewControls();
         if (crtRender) crtRender();
       }, { signal: charAc.signal });
     }
@@ -5747,12 +5786,18 @@ readCharMeta(id, 'character', function (meta) {
             aliasEl.textContent = meta.nameCn;
             if (h3 && h3.nextSibling) nm.insertBefore(aliasEl, h3.nextSibling);
             else nm.appendChild(aliasEl);
+            item.classList.add('has-cn');
           }
         }
-        if (meta.source && !nm.querySelector('.bgm-idx-crt-extra')) {
-          var extra = document.createElement('div');
+        if ((meta.sourceTitle || meta.source) && !nm.querySelector('.bgm-idx-crt-extra')) {
+          var extra = document.createElement('a');
           extra.className = 'bgm-idx-crt-extra';
-          extra.textContent = '出自 ' + meta.source;
+          extra.textContent = '出自 ' + (meta.sourceTitle || meta.source);
+          if (meta.sourceId) {
+            extra.href = '/subject/' + meta.sourceId;
+            extra.target = '_blank';
+            extra.rel = 'noopener';
+          }
           nm.appendChild(extra);
         }
       });
@@ -6205,6 +6250,17 @@ readCharMeta(id, 'character', function (meta) {
         .then(function (html) {
           if (!html) return false;
           var doc = new DOMParser().parseFromString(html, 'text/html');
+          var links = doc.querySelectorAll('a[href*="/collect"], a[href*="/interest"]');
+          for (var i = 0; i < links.length; i++) {
+            var t = (links[i].textContent || '').trim();
+            if (!t || t.indexOf('取消') >= 0 || t.indexOf('已收藏') >= 0) continue;
+            if (t.indexOf('收藏') < 0) continue;
+            var href = links[i].getAttribute('href');
+            if (!href) continue;
+            return window.fetch(href, { credentials: 'same-origin', redirect: 'follow' })
+              .then(function (r) { return r.ok; })
+              .catch(function () { return false; });
+          }
           var form = doc.querySelector('form[action*="collect"], form[action*="interest"], form#collectIndex');
           if (form) {
             var action = form.getAttribute('action');
@@ -6213,12 +6269,6 @@ readCharMeta(id, 'character', function (meta) {
               if (inp.name) body.append(inp.name, inp.value || '');
             });
             return window.fetch(action, { method: 'POST', credentials: 'same-origin', body: body })
-              .then(function (r) { return r.ok; })
-              .catch(function () { return false; });
-          }
-          var link = doc.querySelector('a[href*="/collect"], a[href*="/interest"]');
-          if (link) {
-            return window.fetch(link.getAttribute('href'), { credentials: 'same-origin' })
               .then(function (r) { return r.ok; })
               .catch(function () { return false; });
           }
@@ -6988,7 +7038,7 @@ activeFolder = null;
         });
       } else if (keyword) {
         source = all;
-      } else if (showAll) {
+      } else if (showAll || !isOwnPage) {
         source = all;
       } else {
         source = looseItems();
