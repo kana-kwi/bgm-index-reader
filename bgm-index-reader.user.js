@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.85
+// @version      0.1.86
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2732,7 +2732,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var ovW = Math.max(0, Math.min(dragRect.right, targetRect.right) - Math.max(dragRect.left, targetRect.left));
     var ovH = Math.max(0, Math.min(dragRect.bottom, targetRect.bottom) - Math.max(dragRect.top, targetRect.top));
     var targetArea = targetRect.width * targetRect.height;
-    if (targetArea > 0 && (ovW * ovH) >= targetArea * 0.8) return 'swap';
+    if (targetArea > 0 && (ovW * ovH) >= targetArea * 0.7) return 'swap';
     var leftOut = targetRect.left - dragRect.left;
     var rightOut = dragRect.right - targetRect.right;
     if (leftOut > 0 && rightOut > 0) return leftOut >= rightOut ? 'before' : 'after';
@@ -2749,6 +2749,27 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var bNext = b.nextSibling === a ? b : b.nextSibling;
     parent.insertBefore(b, aNext);
     parent.insertBefore(a, bNext);
+  }
+
+  var subjectDragFrame = null;
+
+  function removeSubjectDragFrame() {
+    if (subjectDragFrame && subjectDragFrame.parentNode) subjectDragFrame.parentNode.removeChild(subjectDragFrame);
+    subjectDragFrame = null;
+  }
+
+  function showSubjectDragFrame(rect, mode) {
+    if (!subjectDragFrame) {
+      subjectDragFrame = document.createElement('div');
+      subjectDragFrame.className = 'bgm-idx-ui-drop-frame';
+      subjectDragFrame.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(subjectDragFrame);
+    }
+    subjectDragFrame.classList.toggle('is-swap', mode === 'swap');
+    subjectDragFrame.style.left = rect.left + 'px';
+    subjectDragFrame.style.top = rect.top + 'px';
+    subjectDragFrame.style.width = rect.width + 'px';
+    subjectDragFrame.style.height = rect.height + 'px';
   }
 
   function readState(li) {
@@ -4060,39 +4081,6 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var dragOffsetY = 0;
     var dragW = 0;
     var dragH = 0;
-    var subjectDragFrame = null;
-
-    function removeSubjectDragFrame() {
-      if (subjectDragFrame && subjectDragFrame.parentNode) subjectDragFrame.parentNode.removeChild(subjectDragFrame);
-      subjectDragFrame = null;
-    }
-
-    function showSubjectDragFrame(rect, mode) {
-      if (!subjectDragFrame) {
-        subjectDragFrame = document.createElement('div');
-        subjectDragFrame.className = 'bgm-idx-ui-drop-frame';
-        subjectDragFrame.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(subjectDragFrame);
-      }
-      subjectDragFrame.classList.toggle('is-swap', mode === 'swap');
-      if (mode === 'before') {
-        subjectDragFrame.style.left = rect.left + 'px';
-        subjectDragFrame.style.top = rect.top + 'px';
-        subjectDragFrame.style.width = (rect.width / 2) + 'px';
-        subjectDragFrame.style.height = rect.height + 'px';
-      } else if (mode === 'after') {
-        subjectDragFrame.style.left = (rect.left + rect.width / 2) + 'px';
-        subjectDragFrame.style.top = rect.top + 'px';
-        subjectDragFrame.style.width = (rect.width / 2) + 'px';
-        subjectDragFrame.style.height = rect.height + 'px';
-      } else {
-        subjectDragFrame.style.left = rect.left + 'px';
-        subjectDragFrame.style.top = rect.top + 'px';
-        subjectDragFrame.style.width = rect.width + 'px';
-        subjectDragFrame.style.height = rect.height + 'px';
-      }
-    }
-
 
     var touchSort = false;
     try { touchSort = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) {}
@@ -5281,13 +5269,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var mode = dropModeFor(itemRect, rect);
     state.dropMode = mode;
     state.dropTarget = target;
-    var ph = state.placeholder;
-    ph.classList.toggle('is-swap', mode === 'swap');
-    if (mode === 'before' || mode === 'swap') {
-      if (ph.nextElementSibling !== target) crtList.insertBefore(ph, target);
-    } else {
-      if (ph.previousElementSibling !== target) crtList.insertBefore(ph, target.nextElementSibling);
-    }
+    showSubjectDragFrame(rect, mode);
   }
 
   function finishCharacterDrag(state, commit) {
@@ -5302,10 +5284,18 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     state.item.style.removeProperty('left');
     state.item.style.removeProperty('top');
     document.documentElement.classList.remove('bgm-idx-dragging');
-    var didSwap = commit && state.dropMode === 'swap' && state.dropTarget && state.dropTarget.parentNode === crtList && state.dropTarget !== state.item;
-    if (didSwap) {
+    removeSubjectDragFrame();
+    var target = state.dropTarget;
+    var canDrop = commit && target && target.parentNode === crtList && target !== state.item;
+    if (canDrop && state.dropMode === 'swap') {
       if (ph) ph.remove();
-      swapNodes(state.item, state.dropTarget);
+      swapNodes(state.item, target);
+    } else if (canDrop && state.dropMode === 'before') {
+      if (ph) ph.remove();
+      crtList.insertBefore(state.item, target);
+    } else if (canDrop && state.dropMode === 'after') {
+      if (ph) ph.remove();
+      crtList.insertBefore(state.item, target.nextSibling);
     } else {
       if (ph && ph.parentNode === crtList) crtList.insertBefore(state.item, ph);
       if (ph) ph.remove();
