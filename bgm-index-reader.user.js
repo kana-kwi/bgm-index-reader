@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.91
+// @version      0.1.92
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -52,9 +52,10 @@
   var isDetailPage = /^\/index\/\d+\/?$/.test(location.pathname);
   var isUserIndexPage = /^\/user\/[^/]+\/index(?:\/collect)?\/?$/.test(location.pathname);
   var isSubjectPage = /^\/subject\/\d+\/?$/.test(location.pathname);
+  var isPersonPage = /^\/person\/\d+\/?$/.test(location.pathname);
   var isCollectionPage = /^\/(anime|book|music|game|real)\/list\/[^/]+(?:\/[a-z_]+)?\/?$/.test(location.pathname);
   var isBrowserPage = /^\/(anime|book|music|game|real)\/browser(?:\/|$)/.test(location.pathname);
-  if (!isDetailPage && !isUserIndexPage && !isSubjectPage && !isCollectionPage && !isBrowserPage) return;
+  if (!isDetailPage && !isUserIndexPage && !isSubjectPage && !isPersonPage && !isCollectionPage && !isBrowserPage) return;
   if (window.__BGM_IDX_READER__) return;
   window.__BGM_IDX_READER__ = true;
 
@@ -1232,6 +1233,11 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   font-size: 12px !important;
   line-height: 1.4 !important;
 }
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3 a.l,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div .bgm-idx-crt-alias {
+  font-weight: 400 !important;
+}
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div h3 a.l {
   color: #fff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .75);
@@ -1614,6 +1620,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
 }
 #timeline.index-list li.index-item {
   position: relative !important;
+}
+.bgm-idx-ui-file-btn.is-collected {
+  border-color: var(--idx-accent) !important;
+  background: var(--idx-accent) !important;
+  color: #fff !important;
 }
 .bgm-idx-ui-file-btn {
   position: absolute;
@@ -2192,6 +2203,61 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   .browserCrtList.bgm-idx-person-on[data-bgm-prsn-density="relaxed"] {
     --idx-prsn-cover: 56px;
   }
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)) !important;
+  gap: 10px !important;
+  border: 0 !important;
+  background: none !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list {
+  display: contents !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 6px !important;
+  border: 1px solid var(--idx-border) !important;
+  border-radius: 10px !important;
+  background: var(--idx-surface-1) !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] > a.avatar {
+  grid-column: auto !important;
+  grid-row: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 3 / 4;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] > a.avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] > div:not(.rr) {
+  display: contents !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] h3 {
+  text-align: center;
+  font-size: 12px !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] .prsn_info,
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] .comment-box {
+  display: none !important;
+}
+.bgm-idx-person-list > div[id^="item_person"].is-dragging {
+  position: fixed !important;
+  z-index: 100 !important;
+  pointer-events: none !important;
+  opacity: .92;
+  box-shadow: var(--idx-shadow-2);
+  background: var(--idx-surface-1) !important;
+  border-radius: 8px;
+}
+.bgm-idx-person-list > div[id^="item_person"].is-dragging * {
+  pointer-events: none !important;
 }
 .bgm-idx-star-bar {
   display: flex;
@@ -5762,6 +5828,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       item.addEventListener('click', function (e) {
         if (closest(e.target, '.bgm-idx-crt-act')) return;
         if (Date.now() < crtSuppressClickUntil) return;
+        if (closest(e.target, 'a')) return;
         var link = $('h3 a.l', item);
         var href = link && link.getAttribute('href');
         if (!href) return;
@@ -6152,8 +6219,59 @@ readCharMeta(id, 'character', function (meta) {
       fetchPage(0, 2);
     }
 
+    var myCollectedIds = new Set();
+
+    function applyCollectedMarks() {
+      $$('.bgm-idx-ui-file-btn', list).forEach(function (btn) {
+        var li = closest(btn, 'li.index-item');
+        if (!li) return;
+        btn.classList.toggle('is-collected', myCollectedIds.has(dirIdOf(li)));
+      });
+    }
+
+    function loadMyCollectedIds() {
+      if (isOwnPage || !viewerName || typeof window.fetch !== 'function') return;
+      var key = 'bgm-index-reader:my-collected-dirs:v1';
+      try {
+        var cached = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (cached && cached.ts && Date.now() - cached.ts < 30 * 60 * 1000 && Array.isArray(cached.ids)) {
+          cached.ids.forEach(function (id) { myCollectedIds.add(String(id)); });
+          applyCollectedMarks();
+          return;
+        }
+      } catch (e) {}
+      var page = 1;
+      function fetchNext() {
+        if (page > 40) return;
+        window.fetch('/user/' + encodeURIComponent(viewerName) + '/index/collect?page=' + page, { credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (html) {
+            if (!html) return;
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var lis = doc.querySelectorAll('.index-list > ul li.index-item, #timeline > ul li.index-item');
+            var added = 0;
+            lis.forEach(function (li) {
+              var id = li.id.replace(/^item_/, '');
+              if (id && !myCollectedIds.has(id)) {
+                myCollectedIds.add(id);
+                added++;
+              }
+            });
+            if (added) {
+              page++;
+              fetchNext();
+            } else {
+              try { sessionStorage.setItem(key, JSON.stringify({ ts: Date.now(), ids: Array.from(myCollectedIds) })); } catch (e) {}
+              applyCollectedMarks();
+            }
+          }).catch(function () {});
+      }
+      fetchNext();
+    }
+
     loadOtherCollection();
     loadUserIndexPages();
+    loadMyCollectedIds();
 
     var toolbar = document.createElement('div');
     toolbar.id = 'bgm-idx-toolbar';
@@ -6286,8 +6404,16 @@ readCharMeta(id, 'character', function (meta) {
         b.type = 'button';
         b.textContent = f.name;
         b.addEventListener('click', function () {
-          if (!isOwnPage) collectDirectory(li.id.replace(/^item_/, ''));
-          assign[li.id.replace(/^item_/, '')] = f.id;
+          var collectId = li.id.replace(/^item_/, '');
+          if (!isOwnPage) {
+            collectDirectory(collectId).then(function (ok) {
+              if (ok) {
+                myCollectedIds.add(collectId);
+                applyCollectedMarks();
+              }
+            });
+          }
+          assign[collectId] = f.id;
           saveUserIndexState();
           closeFolderMenu();
           renderUserIndex();
@@ -6543,7 +6669,14 @@ readCharMeta(id, 'character', function (meta) {
     function bulkArchiveSelected(targetId) {
       if (!selected.size) return;
       selected.forEach(function (id) {
-        if (!isOwnPage) collectDirectory(id);
+        if (!isOwnPage) {
+          collectDirectory(id).then(function (ok) {
+            if (ok) {
+              myCollectedIds.add(id);
+              applyCollectedMarks();
+            }
+          });
+        }
         if (targetId) assign[id] = targetId;
         else delete assign[id];
       });
@@ -8651,6 +8784,16 @@ function addToIndex(indexId) {
       try { localStorage.setItem('bgm-index-reader:person-density:v1', density); } catch (e) {}
       saveCloudPrefs({ personDensity: density });
     }
+    var view = prefs.personView || '';
+    if (!/^(list|cover)$/.test(view)) {
+      try { view = localStorage.getItem('bgm-index-reader:person-view:v1') || 'list'; } catch (e) { view = 'list'; }
+    }
+    if (!/^(list|cover)$/.test(view)) view = 'list';
+    crt.dataset.bgmPrsnView = view;
+    if (!prefs.personView) {
+      try { localStorage.setItem('bgm-index-reader:person-view:v1', view); } catch (e) {}
+      saveCloudPrefs({ personView: view });
+    }
 
     personToolbar = document.createElement('div');
     personToolbar.id = 'bgm-idx-person-toolbar';
@@ -8670,6 +8813,13 @@ function addToIndex(indexId) {
             <option value="relaxed">舒适</option>
           </select>
         </label>
+        <label class="bgm-idx-field">
+          <span>视图</span>
+          <select id="bgm-idx-prsn-view" aria-label="人物视图">
+            <option value="list">列表</option>
+            <option value="cover">封面</option>
+          </select>
+        </label>
         <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
         <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-prsn-stats" class="bgm-idx-stats" aria-live="polite"></div>
@@ -8683,6 +8833,9 @@ function addToIndex(indexId) {
     if (prsnShutdown) prsnShutdown.addEventListener('click', shutdownReader, { signal: personAc.signal });
     var stats = $('#bgm-idx-prsn-stats', personToolbar);
     if (densitySel) densitySel.value = density;
+    var viewSel = $('#bgm-idx-prsn-view', personToolbar);
+    if (viewSel) viewSel.value = view;
+    applyPersonOrder();
     personItems = $$('div[id^="item_person"]', crt);
     personItems.forEach(function (item) {
       var pid = item.id.replace(/^item_person/, '');
@@ -8699,6 +8852,131 @@ function addToIndex(indexId) {
         h3.appendChild(aliasEl);
       });
     });
+
+    function personOrderIds() {
+      return Array.prototype.slice.call(crt.querySelectorAll('div[id^="item_person"]')).map(function (el) {
+        return el.id.replace(/^item_person/, '');
+      });
+    }
+    function savePersonOrder() {
+      try { localStorage.setItem('bgm-index-reader:person-order:v1', JSON.stringify(personOrderIds())); } catch (e) {}
+    }
+    function applyPersonOrder() {
+      var raw = '';
+      try { raw = localStorage.getItem('bgm-index-reader:person-order:v1') || ''; } catch (e) {}
+      var ids = [];
+      try { ids = JSON.parse(raw) || []; } catch (e) { ids = []; }
+      if (!ids.length) return;
+      var wrap = $('.bgm-idx-person-list', crt) || crt;
+      var map = {};
+      Array.prototype.forEach.call(crt.querySelectorAll('div[id^="item_person"]'), function (el) {
+        map[el.id.replace(/^item_person/, '')] = el;
+      });
+      ids.forEach(function (id) {
+        if (map[id]) wrap.appendChild(map[id]);
+      });
+    }
+    var personDrag = null;
+    var personScrollLock = null;
+    var personSuppressClickUntil = 0;
+    function cancelPersonDrag() {
+      if (!personDrag) return;
+      if (personDrag.timer) clearTimeout(personDrag.timer);
+      if (personScrollLock) {
+        document.removeEventListener('touchmove', personScrollLock);
+        personScrollLock = null;
+      }
+      personDrag = null;
+    }
+    function clearPersonDrag(state) {
+      document.documentElement.classList.remove('bgm-idx-dragging');
+      if (personScrollLock) {
+        document.removeEventListener('touchmove', personScrollLock);
+        personScrollLock = null;
+      }
+      if (!state) return;
+      if (state.placeholder && state.placeholder.parentNode) state.placeholder.remove();
+      state.placeholder = null;
+      state.item.classList.remove('is-dragging');
+      state.item.style.removeProperty('position');
+      state.item.style.removeProperty('width');
+      state.item.style.removeProperty('height');
+      state.item.style.removeProperty('left');
+      state.item.style.removeProperty('top');
+      state.item.style.removeProperty('z-index');
+      personDrag = null;
+    }
+    function onPersonPointerDown(e) {
+      var item = closest(e.target, 'div[id^="item_person"]');
+      if (!item || !crt.contains(item)) return;
+      cancelPersonDrag();
+      var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: 0, active: false, placeholder: null };
+      state.timer = setTimeout(function () {
+        if (personDrag !== state) return;
+        state.timer = 0;
+        state.active = true;
+        var rect = item.getBoundingClientRect();
+        state.offsetX = state.x - rect.left;
+        state.offsetY = state.y - rect.top;
+        var ph = document.createElement('div');
+        ph.className = 'bgm-idx-crt-placeholder';
+        ph.style.width = rect.width + 'px';
+        ph.style.height = rect.height + 'px';
+        item.parentNode.insertBefore(ph, item);
+        state.placeholder = ph;
+        item.classList.add('is-dragging');
+        item.style.setProperty('position', 'fixed', 'important');
+        item.style.setProperty('width', rect.width + 'px', 'important');
+        item.style.setProperty('height', rect.height + 'px', 'important');
+        item.style.setProperty('left', rect.left + 'px', 'important');
+        item.style.setProperty('top', rect.top + 'px', 'important');
+        item.style.setProperty('z-index', '100', 'important');
+        document.documentElement.classList.add('bgm-idx-dragging');
+        if (e.pointerType !== 'mouse' && !personScrollLock) {
+          personScrollLock = function (ev) { if (ev.cancelable) ev.preventDefault(); };
+          document.addEventListener('touchmove', personScrollLock, { passive: false });
+        }
+      }, 380);
+      personDrag = state;
+    }
+    function onPersonPointerMove(e) {
+      var state = personDrag;
+      if (!state) return;
+      if (!state.active) {
+        if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 8) cancelPersonDrag();
+        return;
+      }
+      e.preventDefault();
+      state.item.style.setProperty('left', (e.clientX - state.offsetX) + 'px', 'important');
+      state.item.style.setProperty('top', (e.clientY - state.offsetY) + 'px', 'important');
+      var over = document.elementFromPoint(e.clientX, e.clientY);
+      var target = over ? closest(over, 'div[id^="item_person"]') : null;
+      if (!target || target === state.item) return;
+      var rect = target.getBoundingClientRect();
+      var after = e.clientY > rect.top + rect.height / 2;
+      var ph = state.placeholder;
+      if (after) {
+        if (ph.nextElementSibling !== target) target.parentNode.insertBefore(ph, target.nextElementSibling);
+      } else if (ph.previousElementSibling !== target) {
+        target.parentNode.insertBefore(ph, target);
+      }
+    }
+    function onPersonPointerUp() {
+      var state = personDrag;
+      if (!state) return;
+      if (!state.active) { cancelPersonDrag(); return; }
+      var ph = state.placeholder;
+      if (ph && ph.parentNode) ph.parentNode.insertBefore(state.item, ph);
+      personSuppressClickUntil = Date.now() + 150;
+      clearPersonDrag(state);
+      savePersonOrder();
+    }
+    function onPersonPointerCancel() {
+      var state = personDrag;
+      if (!state) return;
+      if (state.active) clearPersonDrag(state);
+      else cancelPersonDrag();
+    }
 
     function render() {
       var q = String(search && search.value || '').trim();
@@ -8730,6 +9008,25 @@ function addToIndex(indexId) {
         saveCloudPrefs({ personDensity: next });
       }, { signal: personAc.signal });
     }
+    if (viewSel) {
+      viewSel.addEventListener('change', function () {
+        var next = viewSel.value === 'cover' ? 'cover' : 'list';
+        crt.dataset.bgmPrsnView = next;
+        try { localStorage.setItem('bgm-index-reader:person-view:v1', next); } catch (e) {}
+        saveCloudPrefs({ personView: next });
+      }, { signal: personAc.signal });
+    }
+
+    crt.addEventListener('pointerdown', onPersonPointerDown, { signal: personAc.signal });
+    document.addEventListener('pointermove', onPersonPointerMove, { passive: false, signal: personAc.signal });
+    document.addEventListener('pointerup', onPersonPointerUp, { signal: personAc.signal });
+    document.addEventListener('pointercancel', onPersonPointerCancel, { signal: personAc.signal });
+    crt.addEventListener('click', function (e) {
+      if (Date.now() < personSuppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, { capture: true, signal: personAc.signal });
 
     function togglePersonFocus() {
       var on = document.documentElement.classList.toggle('bgm-idx-focus');
@@ -9261,9 +9558,38 @@ if (isCollectionPage) {
     return null;
   }
 
+  function bootPersonDetail() {
+    var personId = (location.pathname.match(/^\/person\/(\d+)/) || [])[1];
+    if (!personId) return;
+    var username = currentUsername();
+    if (!username) return;
+    injectStyle();
+    var tabs = document.querySelector('ul.navTabs');
+    if (!tabs) return;
+    var collectLi = tabs.querySelector('li.collect');
+    if (!collectLi) {
+      $$('li', tabs).forEach(function (li) {
+        if (!collectLi && /取消收藏|收藏/.test(text(li))) collectLi = li;
+      });
+    }
+    if (!collectLi || tabs.querySelector('.bgm-idx-person-star')) return;
+    var li = document.createElement('li');
+    li.className = 'collect center bgm-idx-person-star';
+    var a = document.createElement('a');
+    a.href = 'javascript:;';
+    a.innerHTML = '<span class="title">收录</span>';
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      openStarPicker([personId]);
+    });
+    li.appendChild(a);
+    collectLi.parentNode.insertBefore(li, collectLi);
+  }
+
   function startReader() {
     if (isUserIndexPage) bootUserIndex();
     else if (isSubjectPage) bootSubject();
+    else if (isPersonPage) bootPersonDetail();
     else if (isBrowserPage) bootBrowserStars();
     else boot();
   }
