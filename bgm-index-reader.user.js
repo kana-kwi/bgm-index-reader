@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.77
+// @version      0.1.78
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -165,6 +165,20 @@ html.bgm-idx-ready[data-theme="dark"] {
 }
 .bgm-idx-toolbar .bgm-idx-row-sub {
   gap: 8px;
+}
+.bgm-idx-mobile-only {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .bgm-idx-mobile-only {
+    display: inline-flex !important;
+  }
+  .bgm-idx-toolbar:not(.is-filter-open) .bgm-idx-row-sub {
+    display: none !important;
+  }
+  .bgm-idx-ui-section-actions:not(.is-open) .bgm-idx-ui-actions-more {
+    display: none !important;
+  }
 }
 .bgm-idx-toolbar .bgm-idx-search {
   flex: 1 1 160px;
@@ -1122,6 +1136,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   gap: 8px !important;
   margin: 0 !important;
   padding: 0 !important;
+  touch-action: pan-y;
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-size="small"] {
   --idx-crt-size: 100px;
@@ -1315,6 +1330,8 @@ html.bgm-idx-dragging,
 html.bgm-idx-dragging * {
   cursor: grabbing !important;
   user-select: none !important;
+  -webkit-user-select: none !important;
+  touch-action: none !important;
 }
 .browserCrtList.is-saving {
   opacity: .95;
@@ -1789,6 +1806,22 @@ body.bgm-idx-folder-drag-active * {
 }
 #browserItemList.bgm-idx-on > li.item.is-subj-dragging {
   opacity: .45;
+}
+.bgm-idx-subj-ghost {
+  position: fixed !important;
+  z-index: 999 !important;
+  pointer-events: none !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .18);
+  border-radius: 10px;
+  background: var(--idx-surface-1);
+  transform: rotate(-1.5deg) scale(1.01);
+  opacity: .96;
+  overflow: hidden;
+}
+.bgm-idx-subj-placeholder {
+  border: 2px dashed var(--idx-accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--idx-accent) 6%, transparent);
 }
 #browserItemList.bgm-idx-on > li.item .bgm-idx-card-star {
   position: absolute;
@@ -2662,17 +2695,33 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     return m ? m[0] : '';
   }
 
-  function readState(li) {
-    var info = $(SEL.collect, li);
-    if (!info) return 'none';
-    var t = text(info).trim();
-    if (!t) return 'none';
-    if (/未收藏|未収藏|未记录/.test(t)) return 'none';
+  function stateOfText(t) {
+    if (!t) return '';
     if (/在看|観てる|观看中/.test(t)) return 'doing';
     if (/看过|観た|看完/.test(t)) return 'done';
     if (/想看|見たい/.test(t)) return 'wish';
     if (/搁置|保留/.test(t)) return 'onhold';
     if (/抛弃|中止/.test(t)) return 'dropped';
+    return '';
+  }
+
+  function readState(li) {
+    var block = $(SEL.collectBlock, li);
+    if (block) {
+      var mark = block.querySelector('a[title="修改收藏"]') || block.querySelector('span');
+      if (mark) {
+        var st = stateOfText(text(mark).trim());
+        if (st) return st;
+      }
+    }
+    var info = $(SEL.collect, li);
+    if (info) {
+      var t = text(info).trim();
+      if (t && !/未收藏|未収藏|未记录/.test(t)) {
+        var st2 = stateOfText(t);
+        if (st2) return st2;
+      }
+    }
     return 'none';
   }
 
@@ -3962,8 +4011,130 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       subjectDragFrame.style.height = rect.height + 'px';
     }
 
+    var touchSort = false;
+    try { touchSort = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) {}
+    var touchDrag = null;
+    var suppressTouchClick = 0;
+
+    function cancelTouchPending() {
+      if (!touchDrag) return;
+      if (touchDrag.timer) clearTimeout(touchDrag.timer);
+      touchDrag = null;
+    }
+
+    function clearTouchDrag(state) {
+      document.documentElement.classList.remove('bgm-idx-dragging');
+      if (!state) return;
+      if (state.ghost && state.ghost.parentNode) state.ghost.parentNode.removeChild(state.ghost);
+      state.ghost = null;
+      if (state.item) state.item.classList.remove('is-subj-dragging');
+      if (state.placeholder && state.placeholder.parentNode) state.placeholder.parentNode.removeChild(state.placeholder);
+      state.placeholder = null;
+    }
+
+    function beginTouchDrag(state) {
+      state.active = true;
+      state.original = getItems().slice();
+      var rect = state.item.getBoundingClientRect();
+      state.offsetX = state.x - rect.left;
+      state.offsetY = state.y - rect.top;
+      state.placeholder = document.createElement('div');
+      state.placeholder.className = 'bgm-idx-subj-placeholder';
+      state.placeholder.style.width = rect.width + 'px';
+      state.placeholder.style.height = rect.height + 'px';
+      state.item.parentNode.insertBefore(state.placeholder, state.item);
+      state.ghost = state.item.cloneNode(true);
+      state.ghost.classList.add('bgm-idx-subj-ghost');
+      state.ghost.classList.remove('is-subj-dragging');
+      state.ghost.style.width = rect.width + 'px';
+      state.ghost.style.height = rect.height + 'px';
+      state.ghost.style.left = rect.left + 'px';
+      state.ghost.style.top = rect.top + 'px';
+      document.body.appendChild(state.ghost);
+      state.item.classList.add('is-subj-dragging');
+      document.documentElement.classList.add('bgm-idx-dragging');
+      try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
+    }
+
+    if (touchSort) {
+      list.addEventListener('pointerdown', function (e) {
+        if (!subjectSortPick || e.pointerType === 'mouse') return;
+        if (closest(e.target, '.bgm-idx-subj-pick')) return;
+        var item = closest(e.target, 'li.item');
+        if (!item || item.parentNode !== list || item.classList.contains('bgm-idx-group')) return;
+        cancelTouchPending();
+        var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: 0, active: false, target: null, ghost: null, placeholder: null };
+        state.timer = setTimeout(function () {
+          if (touchDrag !== state) return;
+          state.timer = 0;
+          beginTouchDrag(state);
+        }, 380);
+        touchDrag = state;
+      }, { signal: ac.signal });
+
+      document.addEventListener('pointermove', function (e) {
+        var state = touchDrag;
+        if (!state) return;
+        if (!state.active) {
+          if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 8) cancelTouchPending();
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        if (state.ghost) {
+          state.ghost.style.left = (e.clientX - state.offsetX) + 'px';
+          state.ghost.style.top = (e.clientY - state.offsetY) + 'px';
+        }
+        var over = document.elementFromPoint(e.clientX, e.clientY);
+        var target = over ? closest(over, 'li.item') : null;
+        if (!target || target === state.item || target.parentNode !== list || target.classList.contains('bgm-idx-group')) {
+          state.target = null;
+          removeSubjectDragFrame();
+          return;
+        }
+        var rect = target.getBoundingClientRect();
+        var itemRect = state.item.getBoundingClientRect();
+        state.target = { item: target, after: (itemRect.top + itemRect.height / 2) > (rect.top + rect.height / 2) };
+        showSubjectDragFrame(rect);
+      }, { passive: false, signal: ac.signal });
+
+      document.addEventListener('pointerup', function () {
+        var state = touchDrag;
+        if (!state) return;
+        if (!state.active) {
+          cancelTouchPending();
+          return;
+        }
+        touchDrag = null;
+        suppressTouchClick = Date.now() + 300;
+        if (state.timer) clearTimeout(state.timer);
+        var original = state.original;
+        var target = state.target;
+        removeSubjectDragFrame();
+        clearTouchDrag(state);
+        if (target && target.item) {
+          list.insertBefore(state.item, target.after ? target.item.nextSibling : target.item);
+          saveSubjectOrder(getItems(), original);
+        }
+      }, { signal: ac.signal });
+
+      document.addEventListener('pointercancel', function () {
+        var state = touchDrag;
+        touchDrag = null;
+        if (!state || !state.active) return;
+        removeSubjectDragFrame();
+        clearTouchDrag(state);
+      }, { signal: ac.signal });
+
+      list.addEventListener('click', function (e) {
+        if (Date.now() < suppressTouchClick) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    }
+
     getItems().forEach(function (li) {
-      li.draggable = true;
+      li.draggable = !touchSort;
       $$('a', li).forEach(function (a) { a.draggable = false; });
       li.addEventListener('dragstart', function (e) {
         if (subjectSortPick) {
@@ -4277,6 +4448,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         </label>
         <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
         <button type="button" id="bgm-idx-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+        <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">筛选</button>
 
       </div>
       <div class="bgm-idx-row bgm-idx-row-sub">
@@ -4359,6 +4531,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     segmented = $('#bgm-idx-view', toolbar);
     var shutdownBtn = $('#bgm-idx-shutdown', toolbar);
     if (shutdownBtn) shutdownBtn.addEventListener('click', shutdownReader, { signal: ac.signal });
+    var filterToggle = $('#bgm-idx-filter-toggle', toolbar);
+    if (filterToggle) {
+      filterToggle.addEventListener('click', function () {
+        var on = toolbar.classList.toggle('is-filter-open');
+        filterToggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+      }, { signal: ac.signal });
+    }
   }
 
   function buildPager() {
@@ -6171,12 +6350,23 @@ activeFolder = null;
         var sortFolder = makeBtn('批量排序');
         sortFolder.disabled = !visible.length;
         sortFolder.addEventListener('click', enterSortPick, { signal: ac.signal });
+        var more = document.createElement('span');
+        more.className = 'bgm-idx-ui-actions-more';
+        more.appendChild(sortFolder);
+        more.appendChild(pickFolder);
+        more.appendChild(edit);
+        more.appendChild(del);
+        more.appendChild(back);
+        var moreBtn = makeBtn('操作');
+        moreBtn.classList.add('bgm-idx-mobile-only');
+        moreBtn.setAttribute('aria-expanded', 'false');
+        moreBtn.addEventListener('click', function () {
+          var on = actions.classList.toggle('is-open');
+          moreBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        }, { signal: ac.signal });
         actions.appendChild(batch);
-        actions.appendChild(sortFolder);
-        actions.appendChild(pickFolder);
-        actions.appendChild(edit);
-        actions.appendChild(del);
-        actions.appendChild(back);
+        actions.appendChild(moreBtn);
+        actions.appendChild(more);
       } else {
         title.textContent = showAll ? '全部 · ' + allItems().length + ' 个目录' : '未归档 · ' + looseItems().length + ' 个目录';
         var create = makeBtn('新建文件夹', true);
@@ -6194,10 +6384,21 @@ activeFolder = null;
         var sortLoose = makeBtn('批量排序');
         sortLoose.disabled = !visible.length;
         sortLoose.addEventListener('click', enterSortPick, { signal: ac.signal });
+        var more = document.createElement('span');
+        more.className = 'bgm-idx-ui-actions-more';
+        more.appendChild(toggleAll);
+        more.appendChild(sortLoose);
+        more.appendChild(pickLoose);
+        var moreBtn = makeBtn('操作');
+        moreBtn.classList.add('bgm-idx-mobile-only');
+        moreBtn.setAttribute('aria-expanded', 'false');
+        moreBtn.addEventListener('click', function () {
+          var on = actions.classList.toggle('is-open');
+          moreBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        }, { signal: ac.signal });
         actions.appendChild(create);
-        actions.appendChild(toggleAll);
-        actions.appendChild(sortLoose);
-        actions.appendChild(pickLoose);
+        actions.appendChild(moreBtn);
+        actions.appendChild(more);
       }
       row.appendChild(title);
       row.appendChild(actions);
@@ -8382,10 +8583,12 @@ if (isCollectionPage) {
     if (document.getElementById('bgm-idx-disabled-bar')) return;
     var host = null;
     var before = false;
-    var mobile = false;
-    try { mobile = !!(window.matchMedia && window.matchMedia('(max-width: 720px)').matches); } catch (e) {}
-    var addRow = mobile ? findTabRow() : null;
-    if (addRow) {
+    var filters = isCollectionPage ? $('.filters') : null;
+    var addRow = filters ? null : findTabRow();
+    if (filters && filters.parentNode) {
+      host = filters;
+      before = true;
+    } else if (addRow) {
       host = addRow;
       before = false;
     } else if (isUserIndexPage) {

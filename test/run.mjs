@@ -107,8 +107,8 @@ assert.equal(first.querySelector('.bgm-idx-score-count'), null, 'count removed f
 assert.ok(/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(code), 'two-column grid');
 assert.ok(code.includes('.bgm-idx-score-mymark'), 'personal rating marker style');
 assert.ok(code.includes('data-bgm-grid-info="always"'), 'cover info always style');
-assert.ok(code.includes('@media (max-width: 480px)'), 'mobile cover sizes');
-assert.ok(code.includes('div.inner > p.info'), 'grid keeps info node');
+assert.ok(/@media\s*\(max-width:\s*480px\)/.test(code), 'mobile cover sizes');
+assert.ok(/div\.inner\s*>\s*p\.info/.test(code), 'grid keeps info node');
 
 const staffBtn = doc.getElementById('bgm-idx-staff');
 staffBtn.click();
@@ -449,7 +449,9 @@ assert.ok(userDoc.querySelector('.bgm-idx-ui-folder-card-desc').textContent.incl
 userDoc.querySelector('.bgm-idx-ui-folder-card').click();
 assert.ok(userDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('季度追番表'), 'user index folder view');
 assert.deepEqual(
-  [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent),
+  [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')]
+    .filter((b) => !b.classList.contains('bgm-idx-mobile-only'))
+    .map((b) => b.textContent),
   ['批量添加', '批量排序', '多选', '编辑', '删除', '返回未归档'],
   'folder actions order'
 );
@@ -477,10 +479,18 @@ const backBtn = [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button
 backBtn.click();
 assert.equal(userDoc.getElementById('item_2').hidden, false, 'user index back to loose');
 assert.deepEqual(
-  [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent),
+  [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')]
+    .filter((b) => !b.classList.contains('bgm-idx-mobile-only'))
+    .map((b) => b.textContent),
   ['新建文件夹', '显示全部', '批量排序', '多选'],
   'loose actions order'
 );
+const opsBtn = [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '操作');
+assert.ok(opsBtn, 'user index mobile ops button');
+opsBtn.click();
+assert.ok(userDoc.querySelector('.bgm-idx-ui-section-actions').classList.contains('is-open'), 'user index ops open');
+opsBtn.click();
+assert.ok(!userDoc.querySelector('.bgm-idx-ui-section-actions').classList.contains('is-open'), 'user index ops close');
 domUser.window.__BGM_IDX_READER_DESTROY__();
 assert.equal(userDoc.getElementById('bgm-idx-toolbar'), null, 'user index toolbar removed');
 
@@ -667,6 +677,16 @@ assert.ok(disabledDoc.getElementById('bgm-idx-enable'), 'disabled bar has enable
 assert.equal(disabledDoc.getElementById('bgm-idx-toolbar'), null, 'disabled state skips toolbar');
 disabledDoc.getElementById('bgm-idx-enable').click();
 assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'enable button clears disabled');
+
+const domMobileFilter = createDomFrom(fixture, 'https://bgm.tv/index/103991', null, null, 'kanakwi', false, null, true);
+const mobileFilterDoc = domMobileFilter.window.document;
+const mobileFilterToggle = mobileFilterDoc.getElementById('bgm-idx-filter-toggle');
+assert.ok(mobileFilterToggle, 'mobile filter toggle exists');
+const mobileToolbar = mobileFilterDoc.getElementById('bgm-idx-toolbar');
+mobileFilterToggle.click();
+assert.ok(mobileToolbar.classList.contains('is-filter-open'), 'mobile filter opens');
+mobileFilterToggle.click();
+assert.ok(!mobileToolbar.classList.contains('is-filter-open'), 'mobile filter closes');
 
 const addRowHtml = `<!DOCTYPE html><html><body>
 <div id="columnSubjectBrowserA" class="column">
