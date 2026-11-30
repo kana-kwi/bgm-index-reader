@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.88
+// @version      0.1.89
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1209,7 +1209,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   bottom: 0;
   z-index: 2;
   padding: 0 8px 7px !important;
-  background: none !important;
+  background: linear-gradient(to top, rgba(0, 0, 0, .62), rgba(0, 0, 0, 0)) !important;
   pointer-events: auto;
   opacity: 0;
   transform: translateY(4px);
@@ -1455,6 +1455,90 @@ html.bgm-idx-dragging * {
     height: 110px !important;
   }
 }
+.bgm-idx-crt-alias {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .75);
+}
+.bgm-idx-crt-extra {
+  display: none;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--idx-text-3);
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
+  display: grid !important;
+  grid-template-columns: 96px minmax(0, 1fr) !important;
+  height: 124px !important;
+  border: 1px solid var(--idx-border) !important;
+  border-radius: 10px !important;
+  background: var(--idx-surface-1) !important;
+  overflow: hidden !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > a.avatar {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 96px !important;
+  height: 124px !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > a.avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+  background: var(--idx-surface-2) !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name {
+  position: static !important;
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+  padding: 10px 12px !important;
+  background: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 4px !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name h3 {
+  font-size: 14px !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name h3 a.l {
+  color: var(--idx-text-1) !important;
+  text-shadow: none !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name .prsn_info {
+  display: block !important;
+  font-size: 12px !important;
+  color: var(--idx-text-3) !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] .bgm-idx-crt-alias {
+  color: var(--idx-text-3) !important;
+  text-shadow: none !important;
+  font-size: 12px !important;
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] .bgm-idx-crt-extra {
+  display: block;
+}
+@media (max-width: 720px) {
+  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
+    grid-template-columns: 86px minmax(0, 1fr) !important;
+    height: 110px !important;
+  }
+  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > a.avatar {
+    width: 86px !important;
+    height: 110px !important;
+  }
+}
 #browserItemList.bgm-idx-on > li.bgm-idx-type-sep {
   grid-column: 1 / -1;
   display: flex !important;
@@ -1641,6 +1725,12 @@ html.bgm-idx-dragging * {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;
   margin: 0 0 14px;
+}
+@media (max-width: 720px) {
+  #bgm-idx-ui-folders {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+  }
 }
 #bgm-idx-ui-folders[hidden] {
   display: none !important;
@@ -2003,6 +2093,14 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
   font-size: 12px !important;
   line-height: 1.5 !important;
   color: var(--idx-text-2) !important;
+}
+.bgm-idx-person-list > div[id^="item_person"] .bgm-idx-person-alias {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--idx-text-3);
+  font-weight: 400;
 }
 .bgm-idx-person-list > div[id^="item_person"] .prsn_info .badge_job {
   font-size: 10px !important;
@@ -2770,6 +2868,60 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     return best;
   }
 
+  var charMetaCache = {};
+
+  function readCharMeta(id, kind, cb) {
+    var key = 'bgm-index-reader:crt-meta:v1:' + kind + ':' + id;
+    if (charMetaCache[key]) {
+      cb(charMetaCache[key]);
+      return;
+    }
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) {}
+    if (cached && (cached.nameCn || cached.source)) {
+      charMetaCache[key] = cached;
+      cb(cached);
+      return;
+    }
+    if (typeof window.fetch !== 'function') return;
+    var result = { nameCn: '', source: '' };
+    var apiUrl = (kind === 'person' ? 'https://api.bgm.tv/v0/persons/' : 'https://api.bgm.tv/v0/characters/') + id;
+    var detailUrl = (kind === 'person' ? '/person/' : '/character/') + id;
+    var pApi = window.fetch(apiUrl).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    var pPage = window.fetch(detailUrl, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; });
+    Promise.all([pApi, pPage]).then(function (arr) {
+      var j = arr[0];
+      var html = arr[1];
+      if (j) {
+        result.nameCn = String(j.name_cn || '').trim();
+        if (!result.nameCn && j.infobox) {
+          for (var i = 0; i < j.infobox.length; i++) {
+            var box = j.infobox[i];
+            if (box && box.key === '简体中文名') {
+              var v = box.value;
+              if (typeof v === 'string') result.nameCn = v.trim();
+              else if (Array.isArray(v) && v[0] && v[0].v) result.nameCn = String(v[0].v).trim();
+            }
+          }
+        }
+      }
+      if (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var links = doc.querySelectorAll('#columnCrtA a[href^="/subject/"], #columnCrtB a[href^="/subject/"]');
+        for (var k = 0; k < links.length; k++) {
+          var t = (links[k].textContent || '').trim();
+          if (t) {
+            result.source = t;
+            break;
+          }
+        }
+      }
+      charMetaCache[key] = result;
+      try { sessionStorage.setItem(key, JSON.stringify(result)); } catch (e) {}
+      cb(result);
+    });
+  }
+
   var subjectDragFrame = null;
 
   function removeSubjectDragFrame() {
@@ -3422,6 +3574,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var title = text(titleEl);
     var typeIcon = $('.ico_subject_type', li);
     var typeMatch = typeIcon && typeIcon.className.match(/subject_type_(\d+)/);
+    if (!typeMatch) {
+      var anyType = $('[class*="subject_type_"]', li);
+      var anyMatch = anyType && String(anyType.className).match(/subject_type_(\d+)/);
+      if (anyMatch) typeMatch = anyMatch;
+    }
     li.dataset.bgmType = typeMatch ? typeMatch[1] : '';
     var alias = parseAlias(li, titleEl);
     var infoEl = $(SEL.info, li);
@@ -4370,9 +4527,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         frag.appendChild(li);
       });
     } else {
+      var currentTypeSet = {};
+      current.forEach(function (li) {
+        if (li.dataset.bgmType) currentTypeSet[li.dataset.bgmType] = 1;
+      });
+      var hasMixed = Object.keys(currentTypeSet).length > 1;
       var lastType = null;
       current.forEach(function (li) {
-        if (mixedTypes && li.dataset.bgmType !== lastType) {
+        if (hasMixed && li.dataset.bgmType !== lastType) {
           lastType = li.dataset.bgmType;
           frag.appendChild(buildTypeSep(lastType));
         }
@@ -5402,6 +5564,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           </select>
         </label>
         <label class="bgm-idx-field">
+          <span>视图</span>
+          <select id="bgm-idx-crt-view" aria-label="角色视图">
+            <option value="grid">封面</option>
+            <option value="list">列表</option>
+          </select>
+        </label>
+        <label class="bgm-idx-field">
           <span>信息</span>
           <select id="bgm-idx-crt-info" aria-label="角色信息显示">
             <option value="hover">悬停显示</option>
@@ -5417,6 +5586,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var search = $('#bgm-idx-crt-q', crtToolbar);
     var size = $('#bgm-idx-crt-size', crtToolbar);
     if (size) size.value = crt.dataset.bgmCrtSize || 'medium';
+    var crtViewSel = $('#bgm-idx-crt-view', crtToolbar);
+    if (crtViewSel) crtViewSel.value = crt.dataset.bgmCrtView === 'list' ? 'list' : 'grid';
     var infoSel = $('#bgm-idx-crt-info', crtToolbar);
     if (infoSel) infoSel.value = crt.dataset.bgmCrtInfo || 'hover';
     var stats = $('#bgm-idx-crt-stats', crtToolbar);
@@ -5437,7 +5608,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         var name = normalizeSearch([
           item.dataset.bgmCrtName,
           nameLink && nameLink.dataset.bgmCrtOriginalName,
-          text(nameLink)
+          text(nameLink),
+          text(item.querySelector('.bgm-idx-crt-alias'))
         ].join(' '));
         var hide = tokens.some(function (t) { return name.indexOf(t) < 0; });
         item.hidden = hide;
@@ -5462,6 +5634,15 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         crt.dataset.bgmCrtInfo = next;
         try { localStorage.setItem('bgm-index-reader:crt-info:v1', next); } catch (e) {}
         saveCloudPrefs({ crtInfo: next });
+      }, { signal: charAc.signal });
+    }
+    if (crtViewSel) {
+      crtViewSel.addEventListener('change', function () {
+        var next = crtViewSel.value === 'list' ? 'list' : 'grid';
+        crt.dataset.bgmCrtView = next;
+        try { localStorage.setItem('bgm-index-reader:crt-view:v1', next); } catch (e) {}
+        saveCloudPrefs({ crtView: next });
+        if (crtRender) crtRender();
       }, { signal: charAc.signal });
     }
     render();
@@ -5497,6 +5678,16 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       saveCloudPrefs({ crtInfo: savedCrtInfo });
     }
     crt.dataset.bgmCrtInfo = savedCrtInfo;
+    var savedCrtView = crtPrefs.crtView || '';
+    if (!savedCrtView) {
+      try { savedCrtView = localStorage.getItem('bgm-index-reader:crt-view:v1') || 'grid'; } catch (e) { savedCrtView = 'grid'; }
+    }
+    if (savedCrtView !== 'list') savedCrtView = 'grid';
+    if (!crtPrefs.crtView) {
+      try { localStorage.setItem('bgm-index-reader:crt-view:v1', savedCrtView); } catch (e) {}
+      saveCloudPrefs({ crtView: savedCrtView });
+    }
+    crt.dataset.bgmCrtView = savedCrtView;
     var items = Array.prototype.slice.call(crt.children).filter(function (el) {
       return el.id && /^item_character\d+$/.test(el.id);
     });
@@ -5529,6 +5720,17 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       }, { capture: true, signal: charAc.signal });
       buildCharacterActions(item);
       queueCharacter(item);
+      readCharMeta(id, 'character', function (meta) {
+        var nm = nameLayer || item.querySelector('.bgm-idx-crt-name');
+        if (!nm) return;
+
+        if (meta.source && !nm.querySelector('.bgm-idx-crt-extra')) {
+          var extra = document.createElement('div');
+          extra.className = 'bgm-idx-crt-extra';
+          extra.textContent = '出自 ' + meta.source;
+          nm.appendChild(extra);
+        }
+      });
     });
     buildCharacterToolbar(crt, items);
     if (crt.querySelector('a.tb_idx_rlt')) enableCharacterDrag();
@@ -5764,6 +5966,17 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       renderStateBadge(li);
       li.hidden = true;
       $$('a', li).forEach(function (a) { a.draggable = false; });
+      var fileBtn = document.createElement('button');
+      fileBtn.type = 'button';
+      fileBtn.className = 'bgm-idx-ui-file-btn';
+      fileBtn.title = '归档到文件夹';
+      fileBtn.textContent = '归档';
+      fileBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openFolderMenu(li, fileBtn);
+      }, { signal: ac.signal });
+      li.appendChild(fileBtn);
       return li;
     }
 
@@ -6680,6 +6893,8 @@ activeFolder = null;
       otherItems.forEach(function (li) {
         li.hidden = !visSet.has(li);
         syncSourceBadge(li, showSource && visSet.has(li));
+        var otherFileBtn = li.querySelector('.bgm-idx-ui-file-btn');
+        if (otherFileBtn) otherFileBtn.hidden = !!selecting || multi || sortPick;
       });
       var frag = document.createDocumentFragment();
       visible.forEach(function (li) { frag.appendChild(li); });
@@ -8262,6 +8477,21 @@ function addToIndex(indexId) {
     var stats = $('#bgm-idx-prsn-stats', personToolbar);
     if (densitySel) densitySel.value = density;
     personItems = $$('div[id^="item_person"]', crt);
+    personItems.forEach(function (item) {
+      var pid = item.id.replace(/^item_person/, '');
+      readCharMeta(pid, 'person', function (meta) {
+        if (!meta.nameCn) return;
+        var nameLink = $('h3 a.l', item);
+        if (meta.nameCn === text(nameLink)) return;
+        if ($('.bgm-idx-person-alias', item)) return;
+        var h3 = $('h3', item);
+        if (!h3 || !h3.parentNode) return;
+        var aliasEl = document.createElement('span');
+        aliasEl.className = 'bgm-idx-person-alias';
+        aliasEl.textContent = meta.nameCn;
+        h3.appendChild(aliasEl);
+      });
+    });
 
     function render() {
       var q = String(search && search.value || '').trim();
@@ -8271,6 +8501,7 @@ function addToIndex(indexId) {
         var nameLink = $('h3 a.l', item);
         var hay = normalizeSearch([
           text(nameLink),
+          text($('.bgm-idx-person-alias', item)),
           text($('.prsn_info', item)),
           text($('.comment-box', item))
         ].join(' '));
