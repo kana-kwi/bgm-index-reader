@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.87
+// @version      0.1.88
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2751,6 +2751,25 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     parent.insertBefore(a, bNext);
   }
 
+  function findBestDropTarget(dragRect, candidates, exclude) {
+    var best = null;
+    var bestArea = 0;
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      if (!el || el === exclude || el.classList.contains('bgm-idx-group')) continue;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      var ovW = Math.max(0, Math.min(dragRect.right, r.right) - Math.max(dragRect.left, r.left));
+      var ovH = Math.max(0, Math.min(dragRect.bottom, r.bottom) - Math.max(dragRect.top, r.top));
+      var area = ovW * ovH;
+      if (area > bestArea) {
+        bestArea = area;
+        best = el;
+      }
+    }
+    return best;
+  }
+
   var subjectDragFrame = null;
 
   function removeSubjectDragFrame() {
@@ -2766,18 +2785,15 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       document.body.appendChild(subjectDragFrame);
     }
     subjectDragFrame.classList.toggle('is-swap', mode === 'swap');
+    subjectDragFrame.style.top = rect.top + 'px';
+    subjectDragFrame.style.height = rect.height + 'px';
     if (mode === 'swap') {
       subjectDragFrame.style.left = rect.left + 'px';
-      subjectDragFrame.style.top = rect.top + 'px';
       subjectDragFrame.style.width = rect.width + 'px';
-      subjectDragFrame.style.height = rect.height + 'px';
     } else {
       var w = rect.width * 0.7;
-      var h = rect.height * 0.7;
-      subjectDragFrame.style.left = (rect.left + (rect.width - w) / 2) + 'px';
-      subjectDragFrame.style.top = (rect.top + (rect.height - h) / 2) + 'px';
+      subjectDragFrame.style.left = (mode === 'after' ? rect.right - w : rect.left) + 'px';
       subjectDragFrame.style.width = w + 'px';
-      subjectDragFrame.style.height = h + 'px';
     }
   }
 
@@ -4165,15 +4181,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           state.ghost.style.left = (e.clientX - state.offsetX) + 'px';
           state.ghost.style.top = (e.clientY - state.offsetY) + 'px';
         }
-        var over = document.elementFromPoint(e.clientX, e.clientY);
-        var target = over ? closest(over, 'li.item') : null;
-        if (!target || target === state.item || target.parentNode !== list || target.classList.contains('bgm-idx-group')) {
+        var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
+        var target = findBestDropTarget(ghostRect, getItems(), state.item);
+        if (!target) {
           state.target = null;
           removeSubjectDragFrame();
           return;
         }
         var targetRect = target.getBoundingClientRect();
-        var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
         var mode = dropModeFor(ghostRect, targetRect);
         state.target = { item: target, mode: mode };
         showSubjectDragFrame(targetRect, mode);
@@ -4261,12 +4276,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         });
       }, { signal: ac.signal });
       li.addEventListener('dragover', function (e) {
-        if (!dragLi || dragLi === li) return;
+        if (!dragLi) return;
         e.preventDefault();
         getItems().forEach(function (el) {
           el.classList.remove('is-subj-over', 'is-subj-over-after');
         });
-        var rect = li.getBoundingClientRect();
         var dragRect = {
           left: e.clientX - dragOffsetX,
           top: e.clientY - dragOffsetY,
@@ -4275,25 +4289,34 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           right: e.clientX - dragOffsetX + dragW,
           bottom: e.clientY - dragOffsetY + dragH
         };
+        var target = findBestDropTarget(dragRect, getItems(), dragLi);
+        if (!target) {
+          dragDropTarget = null;
+          removeSubjectDragFrame();
+          return;
+        }
+        var rect = target.getBoundingClientRect();
         var mode = dropModeFor(dragRect, rect);
-        dragDropTarget = { item: li, mode: mode };
+        dragDropTarget = { item: target, mode: mode };
         showSubjectDragFrame(rect, mode);
       }, { signal: ac.signal });
       li.addEventListener('dragleave', function () {
         li.classList.remove('is-subj-over', 'is-subj-over-after');
       }, { signal: ac.signal });
       li.addEventListener('drop', function (e) {
-        if (!dragLi || dragLi === li) return;
+        if (!dragLi) return;
         e.preventDefault();
-        var mode = dragDropTarget && dragDropTarget.item === li ? dragDropTarget.mode : 'after';
+        var target = dragDropTarget;
         li.classList.remove('is-subj-over', 'is-subj-over-after');
         removeSubjectDragFrame();
-        if (mode === 'swap') {
-          swapNodes(dragLi, li);
-        } else if (mode === 'before') {
-          list.insertBefore(dragLi, li);
-        } else {
-          list.insertBefore(dragLi, li.nextSibling);
+        if (target && target.item && target.item !== dragLi && target.item.parentNode === list) {
+          if (target.mode === 'swap') {
+            swapNodes(dragLi, target.item);
+          } else if (target.mode === 'before') {
+            list.insertBefore(dragLi, target.item);
+          } else {
+            list.insertBefore(dragLi, target.item.nextSibling);
+          }
         }
         var ordered = getItems();
         var original = dragOriginal;
@@ -5270,11 +5293,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     e.preventDefault();
     state.item.style.setProperty('left', (e.clientX - state.offsetX) + 'px', 'important');
     state.item.style.setProperty('top', (e.clientY - state.offsetY) + 'px', 'important');
-    var over = document.elementFromPoint(e.clientX, e.clientY);
-    var target = over && closest(over, '.bgm-idx-crt-item');
-    if (!target || target === state.item || target.parentNode !== crtList) return;
-    var rect = target.getBoundingClientRect();
     var itemRect = state.item.getBoundingClientRect();
+    var target = findBestDropTarget(itemRect, characterItemsInDom(), state.item);
+    if (!target) {
+      state.dropTarget = null;
+      removeSubjectDragFrame();
+      return;
+    }
+    var rect = target.getBoundingClientRect();
     var mode = dropModeFor(itemRect, rect);
     state.dropMode = mode;
     state.dropTarget = target;
