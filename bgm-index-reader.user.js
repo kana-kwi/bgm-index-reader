@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.81
+// @version      0.1.82
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1142,7 +1142,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   gap: 8px !important;
   margin: 0 !important;
   padding: 0 !important;
-  touch-action: pan-y;
+
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-size="small"] {
   --idx-crt-size: 100px;
@@ -1172,7 +1172,9 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   border: 0 !important;
   border-radius: 6px;
   background: var(--idx-surface-2) !important;
-  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"]::after {
   content: none !important;
@@ -4138,11 +4140,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           return;
         }
         var rect = target.getBoundingClientRect();
-        var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
-        var sameRow = Math.abs(rect.top - ghostRect.top) < rect.height * 0.5;
+        var sameRow = e.clientY >= rect.top - rect.height * 0.25 && e.clientY <= rect.top + rect.height * 1.25;
         var after = sameRow
-          ? (ghostRect.left + ghostRect.width / 2) > (rect.left + rect.width * 0.6)
-          : (ghostRect.top + ghostRect.height / 2) > (rect.top + rect.height / 2);
+          ? e.clientX > rect.left + rect.width * 0.6
+          : e.clientY > rect.top + rect.height / 2;
         state.target = { item: target, after: after };
         showSubjectDragFrame(rect, after, sameRow);
       }, { passive: false, signal: ac.signal });
@@ -4496,13 +4497,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="0">全部</option>
           </select>
         </label>
-        <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
         <button type="button" id="bgm-idx-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
-        <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">筛选</button>
+        <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
         <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
 
       </div>
       <div class="bgm-idx-row bgm-idx-row-sub">
+        <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
         <label class="bgm-idx-field">
           <span>状态</span>
           <select id="bgm-idx-state" aria-label="收藏状态">
@@ -5138,7 +5139,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (!crtPending) return;
     if (crtPending.timer) clearTimeout(crtPending.timer);
     crtPending = null;
-    if (crtList) crtList.style.touchAction = '';
+
   }
 
   function beginCharacterDrag(state) {
@@ -5171,7 +5172,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var item = closest(e.target, '.bgm-idx-crt-item');
     if (!item || !$('a.tb_idx_rlt', item)) return;
     cancelCharacterPending();
-    if (e.pointerType !== 'mouse') crtList.style.touchAction = 'none';
+
     var state = {
       item: item,
       x: e.clientX,
@@ -5228,7 +5229,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (ph) ph.remove();
     state.placeholder = null;
     crtPending = null;
-    if (crtList) crtList.style.touchAction = '';
+
     crtSuppressClickUntil = Date.now() + 120;
     var items = characterItemsInDom();
     var changed = items.some(function (el, i) {
@@ -6411,7 +6412,7 @@ activeFolder = null;
         more.appendChild(edit);
         more.appendChild(del);
         more.appendChild(back);
-        var moreBtn = makeBtn('操作');
+        var moreBtn = makeBtn('功能');
         moreBtn.classList.add('bgm-idx-mobile-only');
         moreBtn.setAttribute('aria-expanded', 'false');
         moreBtn.addEventListener('click', function () {
@@ -6443,7 +6444,7 @@ activeFolder = null;
         more.appendChild(toggleAll);
         more.appendChild(sortLoose);
         more.appendChild(pickLoose);
-        var moreBtn = makeBtn('操作');
+        var moreBtn = makeBtn('功能');
         moreBtn.classList.add('bgm-idx-mobile-only');
         moreBtn.setAttribute('aria-expanded', 'false');
         moreBtn.addEventListener('click', function () {

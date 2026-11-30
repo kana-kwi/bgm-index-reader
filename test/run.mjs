@@ -122,11 +122,12 @@ assert.equal(doc.querySelectorAll('#browserItemList > li.bgm-idx-group').length,
 assert.ok(doc.getElementById('bgm-idx-stats').textContent.includes('共 7 部'), 'stats total');
 assert.ok(!/平均|最高|评分 \d+\//.test(doc.getElementById('bgm-idx-stats').textContent), 'stats extras removed');
 
-const row1 = staffBtn.closest('.bgm-idx-row');
+const row1 = doc.getElementById('bgm-idx-focus').closest('.bgm-idx-row');
 const row2 = doc.getElementById('bgm-idx-density').closest('.bgm-idx-row-sub');
 assert.ok(row1, 'toolbar first row');
 assert.ok(row2, 'density in second row');
-assert.equal(staffBtn.nextElementSibling, doc.getElementById('bgm-idx-focus'), 'focus follows staff');
+assert.ok(staffBtn.closest('.bgm-idx-row-sub'), 'staff in filter row');
+assert.ok(!doc.getElementById('bgm-idx-focus').closest('.bgm-idx-row-sub'), 'focus outside filter row');
 
 doc.querySelector('#bgm-idx-view button[data-view="list"]').click();
 assert.equal(doc.getElementById('browserItemList').getAttribute('data-bgm-view'), 'list', 'list view');
@@ -485,7 +486,7 @@ assert.deepEqual(
   ['新建文件夹', '显示全部', '批量排序', '多选'],
   'loose actions order'
 );
-const opsBtn = [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '操作');
+const opsBtn = [...userDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '功能');
 assert.ok(opsBtn, 'user index mobile ops button');
 opsBtn.click();
 assert.ok(userDoc.querySelector('.bgm-idx-ui-section-actions').classList.contains('is-open'), 'user index ops open');
