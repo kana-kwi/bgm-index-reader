@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.82
+// @version      0.1.83
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2500,6 +2500,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   var crtRender = null;
   var crtFocusBtn = null;
   var crtPending = null;
+  var crtScrollLock = null;
   var crtSuppressClickUntil = 0;
   var crtSaving = false;
   var crtQueuedSave = null;
@@ -4105,6 +4106,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     }
 
     if (touchSort) {
+      function swapNodes(a, b) {
+        var parent = a.parentNode;
+        var aNext = a.nextSibling === b ? a : a.nextSibling;
+        var bNext = b.nextSibling === a ? b : b.nextSibling;
+        parent.insertBefore(b, aNext);
+        parent.insertBefore(a, bNext);
+      }
+
       list.addEventListener('pointerdown', function (e) {
         if (!subjectSortPick || e.pointerType === 'mouse') return;
         if (closest(e.target, '.bgm-idx-subj-pick')) return;
@@ -4139,13 +4148,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           removeSubjectDragFrame();
           return;
         }
-        var rect = target.getBoundingClientRect();
-        var sameRow = e.clientY >= rect.top - rect.height * 0.25 && e.clientY <= rect.top + rect.height * 1.25;
-        var after = sameRow
-          ? e.clientX > rect.left + rect.width * 0.6
-          : e.clientY > rect.top + rect.height / 2;
-        state.target = { item: target, after: after };
-        showSubjectDragFrame(rect, after, sameRow);
+        state.target = target;
+        showSubjectDragFrame(target.getBoundingClientRect());
       }, { passive: false, signal: ac.signal });
 
       document.addEventListener('pointerup', function () {
@@ -4162,8 +4166,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         var target = state.target;
         removeSubjectDragFrame();
         clearTouchDrag(state);
-        if (target && target.item) {
-          list.insertBefore(state.item, target.after ? target.item.nextSibling : target.item);
+        if (target && target !== state.item && target.parentNode === list) {
+          swapNodes(state.item, target);
           saveSubjectOrder(getItems(), original);
         }
       }, { signal: ac.signal });
@@ -5139,7 +5143,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (!crtPending) return;
     if (crtPending.timer) clearTimeout(crtPending.timer);
     crtPending = null;
-
+    if (crtScrollLock) {
+      document.removeEventListener('touchmove', crtScrollLock);
+      crtScrollLock = null;
+    }
   }
 
   function beginCharacterDrag(state) {
@@ -5161,6 +5168,12 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     state.item.style.setProperty('top', rect.top + 'px', 'important');
     state.item.classList.add('is-dragging');
     document.documentElement.classList.add('bgm-idx-dragging');
+    if (!crtScrollLock) {
+      crtScrollLock = function (ev) {
+        if (ev.cancelable) ev.preventDefault();
+      };
+      document.addEventListener('touchmove', crtScrollLock, { passive: false });
+    }
   }
 
   function onCharacterPointerDown(e) {
@@ -5229,7 +5242,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (ph) ph.remove();
     state.placeholder = null;
     crtPending = null;
-
+    if (crtScrollLock) {
+      document.removeEventListener('touchmove', crtScrollLock);
+      crtScrollLock = null;
+    }
     crtSuppressClickUntil = Date.now() + 120;
     var items = characterItemsInDom();
     var changed = items.some(function (el, i) {
