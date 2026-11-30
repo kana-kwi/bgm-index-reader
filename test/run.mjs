@@ -419,6 +419,24 @@ assert.ok(!personCrt.classList.contains('bgm-idx-person-on'), 'person directory 
 assert.equal(personDoc.getElementById('bgm-idx-person-toolbar'), null, 'person toolbar removed');
 assert.equal(personDoc.querySelectorAll('.bgm-idx-person-list').length, 0, 'person wrap removed');
 assert.ok(!personDoc.documentElement.classList.contains('bgm-idx-focus'), 'person focus reset');
+
+const domPersonMobile = createDomFrom(personFixture, 'https://bgm.tv/index/72490?cat=person', null, null, 'kanakwi', false, null, true);
+const personMobileDoc = domPersonMobile.window.document;
+const personMobileToolbar = personMobileDoc.getElementById('bgm-idx-person-toolbar');
+const personMobileToggle = personMobileDoc.getElementById('bgm-idx-prsn-filter-toggle');
+assert.ok(personMobileToggle, 'person mobile filter toggle exists');
+const personMobileSub = personMobileDoc.querySelector('#bgm-idx-person-toolbar .bgm-idx-row-sub');
+assert.ok(personMobileSub, 'person sub row exists');
+assert.ok(personMobileSub.contains(personMobileDoc.getElementById('bgm-idx-prsn-density-wrap')), 'person density in sub row');
+assert.ok(personMobileSub.contains(personMobileDoc.getElementById('bgm-idx-prsn-view')), 'person view in sub row');
+assert.ok(personMobileSub.contains(personMobileDoc.getElementById('bgm-idx-prsn-size-wrap')), 'person size in sub row');
+personMobileToggle.click();
+assert.ok(personMobileToolbar.classList.contains('is-filter-open'), 'person filter opens on mobile');
+assert.equal(personMobileToggle.getAttribute('aria-expanded'), 'true', 'person filter aria expanded');
+personMobileToggle.click();
+assert.ok(!personMobileToolbar.classList.contains('is-filter-open'), 'person filter closes on mobile');
+assert.equal(personMobileToggle.getAttribute('aria-expanded'), 'false', 'person filter aria collapsed');
+domPersonMobile.window.__BGM_IDX_READER_DESTROY__();
 assert.ok(!personDoc.documentElement.classList.contains('bgm-idx-ready'), 'person directory tokens removed');
 
 const mixedFixture = characterFixture.replace(

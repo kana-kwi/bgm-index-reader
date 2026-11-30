@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.93
+// @version      0.1.94
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -8877,6 +8877,12 @@ function addToIndex(indexId) {
           <span class="bgm-idx-sr">搜索人物</span>
           <input id="bgm-idx-prsn-q" type="search" placeholder="搜索人物…" autocomplete="off">
         </label>
+        <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+        <button type="button" id="bgm-idx-prsn-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
+        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        <div id="bgm-idx-prsn-stats" class="bgm-idx-stats" aria-live="polite"></div>
+      </div>
+      <div class="bgm-idx-row bgm-idx-row-sub">
         <label class="bgm-idx-field" id="bgm-idx-prsn-density-wrap">
           <span>密度</span>
           <select id="bgm-idx-prsn-density" aria-label="显示密度">
@@ -8899,9 +8905,6 @@ function addToIndex(indexId) {
             <option value="large">大</option>
           </select>
         </label>
-        <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
-        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
-        <div id="bgm-idx-prsn-stats" class="bgm-idx-stats" aria-live="polite"></div>
       </div>
     `;
     if (crt.parentNode) crt.parentNode.insertBefore(personToolbar, crt);
@@ -8910,6 +8913,13 @@ function addToIndex(indexId) {
     var focusBtn = $('#bgm-idx-prsn-focus', personToolbar);
     var prsnShutdown = $('#bgm-idx-shutdown', personToolbar);
     if (prsnShutdown) prsnShutdown.addEventListener('click', shutdownReader, { signal: personAc.signal });
+    var prsnFilterToggle = $('#bgm-idx-prsn-filter-toggle', personToolbar);
+    if (prsnFilterToggle) {
+      prsnFilterToggle.addEventListener('click', function () {
+        var on = personToolbar.classList.toggle('is-filter-open');
+        prsnFilterToggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+      }, { signal: personAc.signal });
+    }
     var stats = $('#bgm-idx-prsn-stats', personToolbar);
     if (densitySel) densitySel.value = density;
     var viewSel = $('#bgm-idx-prsn-view', personToolbar);
