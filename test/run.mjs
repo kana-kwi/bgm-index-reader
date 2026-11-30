@@ -358,6 +358,34 @@ domChar.window.__BGM_IDX_READER_DESTROY__();
 assert.ok(!charDoc.documentElement.classList.contains('bgm-idx-focus'), 'character focus reset');
 assert.equal(charDoc.getElementById('bgm-idx-toolbar'), null, 'character toolbar removed');
 
+const crtOpsCalls = [];
+const crtOpsFetch = (url, opts) => {
+  if (String(url).indexOf('/index/related/') === 0) {
+    crtOpsCalls.push(String(url));
+    return Promise.resolve({ ok: true, redirected: false, url, text: () => Promise.resolve('') });
+  }
+  return charFetch(url, opts);
+};
+const domCrtOps = createDomFrom(characterFixture, 'https://bgm.tv/index/72490?cat=character', null, crtOpsFetch, 'kanakwi');
+await new Promise((resolve) => setTimeout(resolve, 600));
+const crtOpsDoc = domCrtOps.window.document;
+assert.ok(crtOpsDoc.querySelector('#item_character100857 h3 a.l + .bgm-idx-crt-star'), 'character card star after name');
+assert.ok(crtOpsDoc.getElementById('bgm-idx-crt-filter-toggle'), 'character mobile filter toggle');
+const crtOpsSub = crtOpsDoc.querySelector('#bgm-idx-toolbar .bgm-idx-row-sub');
+assert.ok(crtOpsSub && crtOpsSub.querySelector('#bgm-idx-crt-size'), 'character sub row controls');
+const crtEraseBtn = crtOpsDoc.getElementById('bgm-idx-crt-batch-erase');
+assert.ok(crtEraseBtn && !crtEraseBtn.hidden, 'character batch erase shown with erase link');
+crtEraseBtn.click();
+const crtEraseBar = crtOpsDoc.querySelector('.bgm-idx-erase-bar');
+assert.ok(crtEraseBar, 'character erase bar');
+crtOpsDoc.getElementById('item_character100857').click();
+assert.ok(crtOpsDoc.getElementById('item_character100857').classList.contains('is-erase-picked'), 'character erase picked');
+crtEraseBar.querySelector('.bgm-idx-erase-do').click();
+await new Promise((resolve) => setTimeout(resolve, 300));
+assert.ok(crtOpsCalls.some((u) => u.indexOf('/index/related/1365884/erase') === 0), 'character erase request');
+assert.equal(crtOpsDoc.getElementById('item_character100857'), null, 'character erased via batch');
+domCrtOps.window.__BGM_IDX_READER_DESTROY__();
+
 const personFixture = readFileSync(new URL('./person.html', import.meta.url), 'utf8');
 const domPerson = createDomFrom(personFixture, 'https://bgm.tv/index/72490?cat=person', null, null, 'kanakwi');
 await new Promise((resolve) => setTimeout(resolve, 600));
@@ -420,6 +448,34 @@ assert.equal(personDoc.getElementById('bgm-idx-person-toolbar'), null, 'person t
 assert.equal(personDoc.querySelectorAll('.bgm-idx-person-list').length, 0, 'person wrap removed');
 assert.ok(!personDoc.documentElement.classList.contains('bgm-idx-focus'), 'person focus reset');
 
+const personOpsFixture = personFixture
+  .replace('<div class="rr"><a href="/person/1">讨论</a></div>', '<div class="rr"><a href="/person/1">讨论</a><a href="#TB_inline?x" class="tb_idx_rlt">修改评价</a><a href="/index/related/2001/erase?gh=x" class="erase_idx_rlt">删除关联</a></div>')
+  .replace('<div class="rr"><a href="/person/2">讨论</a></div>', '<div class="rr"><a href="/person/2">讨论</a><a href="#TB_inline?y" class="tb_idx_rlt">修改评价</a><a href="/index/related/2002/erase?gh=x" class="erase_idx_rlt">删除关联</a></div>');
+const personOpsCalls = [];
+const personOpsFetch = (url) => {
+  personOpsCalls.push(String(url));
+  return Promise.resolve({ ok: true, text: () => Promise.resolve('') });
+};
+const domPersonOps = createDomFrom(personOpsFixture, 'https://bgm.tv/index/72490?cat=person', null, personOpsFetch, 'kanakwi');
+await new Promise((resolve) => setTimeout(resolve, 600));
+const personOpsDoc = domPersonOps.window.document;
+assert.ok(personOpsDoc.querySelector('#item_person1 h3 a.l + .bgm-idx-prsn-star'), 'person star after name');
+const personOpLabels = [...personOpsDoc.querySelectorAll('#item_person2 .rr a')].map((a) => a.textContent.trim());
+assert.ok(personOpLabels.includes('评价'), 'person modify label shortened');
+assert.ok(personOpLabels.includes('删除'), 'person erase label shortened');
+const prsnEraseBtn = personOpsDoc.getElementById('bgm-idx-prsn-batch-erase');
+assert.ok(prsnEraseBtn && !prsnEraseBtn.hidden, 'person batch erase shown with erase link');
+prsnEraseBtn.click();
+const prsnEraseBar = personOpsDoc.querySelector('.bgm-idx-erase-bar');
+assert.ok(prsnEraseBar, 'person erase bar');
+personOpsDoc.getElementById('item_person1').click();
+assert.ok(personOpsDoc.getElementById('item_person1').classList.contains('is-erase-picked'), 'person erase picked');
+prsnEraseBar.querySelector('.bgm-idx-erase-do').click();
+await new Promise((resolve) => setTimeout(resolve, 300));
+assert.ok(personOpsCalls.some((u) => u.indexOf('/index/related/2001/erase') === 0), 'person erase request');
+assert.equal(personOpsDoc.getElementById('item_person1'), null, 'person erased via batch');
+domPersonOps.window.__BGM_IDX_READER_DESTROY__();
+
 const domPersonMobile = createDomFrom(personFixture, 'https://bgm.tv/index/72490?cat=person', null, null, 'kanakwi', false, null, true);
 const personMobileDoc = domPersonMobile.window.document;
 const personMobileToolbar = personMobileDoc.getElementById('bgm-idx-person-toolbar');
@@ -430,6 +486,13 @@ assert.ok(personMobileSub, 'person sub row exists');
 assert.ok(personMobileSub.contains(personMobileDoc.getElementById('bgm-idx-prsn-density-wrap')), 'person density in sub row');
 assert.ok(personMobileSub.contains(personMobileDoc.getElementById('bgm-idx-prsn-view')), 'person view in sub row');
 assert.ok(personMobileSub.contains(personMobileDoc.getElementById('bgm-idx-prsn-size-wrap')), 'person size in sub row');
+const prsnFieldOrder = [...personMobileSub.children].map((el) => {
+  if (el.id) return el.id;
+  const sel = el.querySelector('select');
+  return sel ? sel.id : '';
+});
+assert.deepEqual(prsnFieldOrder, ['bgm-idx-prsn-view', 'bgm-idx-prsn-size-wrap', 'bgm-idx-prsn-density-wrap', 'bgm-idx-prsn-batch-erase'], 'person control order view-size-density-erase');
+assert.equal(personMobileToggle.previousElementSibling.id, 'bgm-idx-prsn-focus', 'person filter toggle after focus');
 personMobileToggle.click();
 assert.ok(personMobileToolbar.classList.contains('is-filter-open'), 'person filter opens on mobile');
 assert.equal(personMobileToggle.getAttribute('aria-expanded'), 'true', 'person filter aria expanded');
@@ -558,10 +621,19 @@ function enterMulti(dom) {
 }
 
 const collectPageHtml = userIndexHtml;
-const domCollectPage = createDomFrom(collectPageHtml, 'https://bgm.tv/user/kanakwi/index/collect');
+const uncollectCalls = [];
+const collectPageFetch = (url) => {
+  uncollectCalls.push(String(url));
+  if (/^\/index\/1$/.test(String(url))) {
+    return Promise.resolve({ ok: true, text: () => Promise.resolve('<html><body><a href="/index/1/uncollect?gh=x">取消收藏</a></body></html>') });
+  }
+  return Promise.resolve({ ok: true, text: () => Promise.resolve('') });
+};
+const domCollectPage = createDomFrom(collectPageHtml, 'https://bgm.tv/user/kanakwi/index/collect', null, collectPageFetch);
 const collectPageDoc = domCollectPage.window.document;
+collectPageDoc.defaultView.alert = () => {};
 const collectActions = [...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent.trim());
-assert.ok(!collectActions.some((t) => t.indexOf('删除') === 0), 'collect page hides delete action');
+assert.ok(!collectActions.some((t) => t.indexOf('删除') === 0), 'collect page hides delete before selection');
 const collectMulti = [...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '多选');
 assert.ok(collectMulti, 'collect page multi select entry');
 collectMulti.click();
@@ -569,8 +641,12 @@ const collectBox = collectPageDoc.querySelector('#item_1 .bgm-idx-ui-select');
 assert.ok(collectBox && !collectBox.hidden, 'collect page select box shown');
 collectBox.click();
 const collectAfterPick = [...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].map((b) => b.textContent.trim());
-assert.ok(!collectAfterPick.some((t) => t.indexOf('删除') === 0), 'collect page still hides delete after selection');
+assert.ok(collectAfterPick.some((t) => t.indexOf('删除（1）') === 0), 'collect page delete available after selection');
 assert.ok(collectAfterPick.some((t) => t.indexOf('归档（1）') === 0), 'collect page archive remains available');
+[...collectPageDoc.querySelectorAll('.bgm-idx-ui-section-actions button')].find((b) => b.textContent.trim() === '删除（1）').click();
+await new Promise((resolve) => setTimeout(resolve, 300));
+assert.ok(uncollectCalls.some((u) => u.indexOf('/index/1/uncollect') === 0), 'collect page uncollect request');
+assert.equal(collectPageDoc.getElementById('item_1'), null, 'collect page item removed after uncollect');
 domCollectPage.window.__BGM_IDX_READER_DESTROY__();
 
 const domOtherIndex = createDomFrom(userIndexHtml, 'https://bgm.tv/user/steeto/index');

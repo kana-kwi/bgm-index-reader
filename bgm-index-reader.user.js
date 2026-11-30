@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.94
+// @version      0.1.95
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2269,13 +2269,68 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   display: none !important;
 }
 .bgm-idx-person-list > div[id^="item_person"].is-dragging {
-  position: fixed !important;
-  z-index: 100 !important;
-  pointer-events: none !important;
-  opacity: .92;
-  box-shadow: var(--idx-shadow-2);
-  background: var(--idx-surface-1) !important;
-  border-radius: 8px;
+  display: none !important;
+}
+.bgm-idx-person-ghost {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  padding: 10px !important;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.bgm-idx-person-ghost > a.avatar {
+  flex: 0 0 64px;
+  width: 64px !important;
+  height: 64px !important;
+  margin: 0 !important;
+}
+.bgm-idx-person-ghost > a.avatar img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 6px !important;
+}
+.bgm-idx-person-ghost > div:not(.rr) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bgm-idx-person-ghost h3 {
+  margin: 0 !important;
+  font-size: 15px !important;
+  line-height: 1.35 !important;
+}
+.bgm-idx-person-ghost .prsn_info {
+  display: block !important;
+  font-size: 12px !important;
+  color: var(--idx-text-2) !important;
+}
+.bgm-idx-person-ghost .comment-box,
+.bgm-idx-person-ghost .rr {
+  display: none !important;
+}
+.bgm-idx-person-ghost.is-cover {
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 6px !important;
+}
+.bgm-idx-person-ghost.is-cover > a.avatar {
+  flex: none;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 3 / 4;
+}
+.bgm-idx-person-ghost.is-cover h3 {
+  text-align: center;
+  font-size: 12px !important;
+}
+.bgm-idx-person-ghost.is-cover .prsn_info {
+  display: none !important;
 }
 .bgm-idx-person-list > div[id^="item_person"].is-dragging * {
   pointer-events: none !important;
@@ -2304,14 +2359,18 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   font-size: 12px;
 }
 #browserItemList.bgm-idx-on > li.item.is-erase-picked,
-#timeline.index-list li.index-item.is-erase-picked {
+#timeline.index-list li.index-item.is-erase-picked,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"].is-erase-picked,
+.bgm-idx-person-list > div[id^="item_person"].is-erase-picked {
   position: relative !important;
   outline: 2px solid var(--idx-accent) !important;
   outline-offset: -2px;
   border-radius: 8px;
 }
 #browserItemList.bgm-idx-on > li.item.is-erase-picked::after,
-#timeline.index-list li.index-item.is-erase-picked::after {
+#timeline.index-list li.index-item.is-erase-picked::after,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"].is-erase-picked::after,
+.bgm-idx-person-list > div[id^="item_person"].is-erase-picked::after {
   content: "✓";
   position: absolute;
   top: 6px;
@@ -2405,6 +2464,29 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 6px !important;
   }
+}
+.bgm-idx-rel-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--idx-accent);
+  font-size: 15px;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: transform var(--idx-dur-fast) var(--idx-ease);
+}
+.bgm-idx-rel-star:hover {
+  transform: scale(1.15);
+}
+.bgm-idx-rel-star.is-done {
+  color: var(--idx-accent);
 }
 #bgm-idx-star-btn {
   display: inline-flex;
@@ -2999,6 +3081,108 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var bNext = b.nextSibling === a ? b : b.nextSibling;
     parent.insertBefore(b, aNext);
     parent.insertBefore(a, bNext);
+  }
+
+  function setupRelationBatchErase(opts) {
+    var btn = opts.button;
+    var list = opts.list;
+    var toolbar = opts.toolbar;
+    var getItems = opts.getItems;
+    var signal = opts.signal;
+    var after = opts.after || function () {};
+    if (!btn || !list || !toolbar || typeof getItems !== 'function') return;
+    var eraseSelector = 'a.erase_idx_rlt, a[href*="/index/related/"][href*="erase"]';
+    function eraseLink(li) { return li.querySelector(eraseSelector); }
+    if (!getItems().some(eraseLink)) return;
+    btn.hidden = false;
+    var erasePick = false;
+    var picked = new Set();
+    var bar = null;
+    function updateBar() {
+      if (!bar) return;
+      var label = bar.querySelector('.bgm-idx-erase-count');
+      var del = bar.querySelector('.bgm-idx-erase-do');
+      if (label) label.textContent = '已选 ' + picked.size;
+      if (del) del.disabled = !picked.size;
+    }
+    function exitErase() {
+      erasePick = false;
+      picked.forEach(function (li) { li.classList.remove('is-erase-picked'); });
+      picked.clear();
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+      bar = null;
+      btn.setAttribute('aria-pressed', 'false');
+    }
+    function enterErase() {
+      if (erasePick) { exitErase(); return; }
+      erasePick = true;
+      btn.setAttribute('aria-pressed', 'true');
+      bar = document.createElement('div');
+      bar.className = 'bgm-idx-star-bar bgm-idx-erase-bar';
+      bar.innerHTML = '<span class="bgm-idx-erase-count">已选 0</span>' +
+        '<button type="button" class="bgm-idx-btn bgm-idx-erase-all">全选</button>' +
+        '<button type="button" class="bgm-idx-btn is-primary bgm-idx-erase-do" disabled>删除关联</button>' +
+        '<button type="button" class="bgm-idx-btn bgm-idx-erase-cancel">取消</button>';
+      var sub = toolbar.querySelector('.bgm-idx-row-sub');
+      (sub || toolbar).appendChild(bar);
+      bar.querySelector('.bgm-idx-erase-all').addEventListener('click', function () {
+        var targets = getItems().filter(eraseLink);
+        var all = targets.every(function (li) { return picked.has(li); });
+        targets.forEach(function (li) {
+          if (all) {
+            picked.delete(li);
+            li.classList.remove('is-erase-picked');
+          } else {
+            picked.add(li);
+            li.classList.add('is-erase-picked');
+          }
+        });
+        updateBar();
+      });
+      bar.querySelector('.bgm-idx-erase-cancel').addEventListener('click', exitErase);
+      bar.querySelector('.bgm-idx-erase-do').addEventListener('click', doErase);
+    }
+    function doErase() {
+      var targets = Array.from(picked).filter(function (li) { return li.isConnected; });
+      if (!targets.length) return;
+      if (!window.confirm('确定删除选中的 ' + targets.length + ' 个条目的关联？此操作不可恢复。')) return;
+      exitErase();
+      (function next() {
+        var li = targets.shift();
+        if (!li) {
+          after();
+          return;
+        }
+        var link = eraseLink(li);
+        if (!link) {
+          next();
+          return;
+        }
+        window.fetch(link.getAttribute('href'), { credentials: 'same-origin' })
+          .then(function (r) { if (r.ok) li.remove(); })
+          .catch(function () {})
+          .then(next);
+      })();
+    }
+    btn.addEventListener('click', enterErase, { signal: signal });
+    list.addEventListener('click', function (e) {
+      if (!erasePick) return;
+      var li = closest(e.target, opts.itemSelector || 'div[id^="item_character"], div[id^="item_person"]');
+      if (!li || !list.contains(li) || li.classList.contains('bgm-idx-group')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (picked.has(li)) {
+        picked.delete(li);
+        li.classList.remove('is-erase-picked');
+      } else {
+        picked.add(li);
+        li.classList.add('is-erase-picked');
+      }
+      updateBar();
+    }, { capture: true, signal: signal });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && erasePick) exitErase();
+    }, { signal: signal });
   }
 
   function findBestDropTarget(dragRect, candidates, exclude) {
@@ -5722,29 +5906,33 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           <span class="bgm-idx-sr">搜索角色</span>
           <input id="bgm-idx-crt-q" type="search" placeholder="搜索角色…" autocomplete="off">
         </label>
-        <label class="bgm-idx-field">
-          <span>大小</span>
-          <select id="bgm-idx-crt-size" aria-label="角色立绘大小">
-            <option value="small">小</option>
-            <option value="medium" selected>中</option>
-            <option value="large">大</option>
-          </select>
-        </label>
-        <label class="bgm-idx-field">
-          <span>视图</span>
-          <select id="bgm-idx-crt-view" aria-label="角色视图">
-            <option value="grid">封面</option>
-            <option value="list">列表</option>
-          </select>
-        </label>
-        <label class="bgm-idx-field">
-          <span>信息</span>
-          <select id="bgm-idx-crt-info" aria-label="角色信息显示">
-            <option value="hover">悬停显示</option>
-            <option value="always">常显</option>
-          </select>
-        </label>
+        <div class="bgm-idx-row bgm-idx-row-sub">
+          <label class="bgm-idx-field">
+            <span>大小</span>
+            <select id="bgm-idx-crt-size" aria-label="角色立绘大小">
+              <option value="small">小</option>
+              <option value="medium" selected>中</option>
+              <option value="large">大</option>
+            </select>
+          </label>
+          <label class="bgm-idx-field">
+            <span>视图</span>
+            <select id="bgm-idx-crt-view" aria-label="角色视图">
+              <option value="grid">封面</option>
+              <option value="list">列表</option>
+            </select>
+          </label>
+          <label class="bgm-idx-field">
+            <span>信息</span>
+            <select id="bgm-idx-crt-info" aria-label="角色信息显示">
+              <option value="hover">悬停显示</option>
+              <option value="always">常显</option>
+            </select>
+          </label>
+          <button type="button" id="bgm-idx-crt-batch-erase" class="bgm-idx-btn" hidden>批量删除</button>
+        </div>
         <button type="button" id="bgm-idx-crt-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+        <button type="button" id="bgm-idx-crt-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
         <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-crt-stats" class="bgm-idx-stats" aria-live="polite"></div>
       </div>
@@ -5766,6 +5954,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     crtFocusBtn = $('#bgm-idx-crt-focus', crtToolbar);
     var crtShutdown = $('#bgm-idx-shutdown', crtToolbar);
     if (crtShutdown) crtShutdown.addEventListener('click', shutdownReader, { signal: charAc.signal });
+    var crtFilterToggle = $('#bgm-idx-crt-filter-toggle', crtToolbar);
+    if (crtFilterToggle) {
+      crtFilterToggle.addEventListener('click', function () {
+        var on = crtToolbar.classList.toggle('is-filter-open');
+        crtFilterToggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+      }, { signal: charAc.signal });
+    }
     if (crtFocusBtn) {
       crtFocusBtn.addEventListener('click', function () {
         toggleCharacterFocus();
@@ -5882,11 +6077,17 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       if (nameLayer) {
         nameLayer.classList.add('bgm-idx-crt-name');
       }
+      ensureRelationStar(item, id, 1, 'bgm-idx-crt-star', charAc.signal);
       item.addEventListener('click', function (e) {
         if (closest(e.target, '.bgm-idx-crt-act')) return;
         if (Date.now() < crtSuppressClickUntil) return;
         if (closest(e.target, 'a')) return;
-        return;
+        var link = $('h3 a.l', item);
+        var href = link && link.getAttribute('href');
+        if (!href) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.location.href = href;
       }, { capture: true, signal: charAc.signal });
       buildCharacterActions(item);
       queueCharacter(item);
@@ -5923,6 +6124,18 @@ readCharMeta(id, 'character', function (meta) {
     });
     buildCharacterToolbar(crt, items);
     if (crt.querySelector('a.tb_idx_rlt')) enableCharacterDrag();
+    setupRelationBatchErase({
+      button: $('#bgm-idx-crt-batch-erase', crtToolbar),
+      list: crt,
+      toolbar: crtToolbar,
+      getItems: function () { return characterItemsInDom(); },
+      itemSelector: 'div[id^="item_character"]',
+      signal: charAc.signal,
+      after: function () {
+        crtItems = characterItemsInDom();
+        if (crtRender) crtRender();
+      }
+    });
     if (!mixed) {
       document.addEventListener('keydown', function (e) {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -6823,61 +7036,112 @@ readCharMeta(id, 'character', function (meta) {
       if (!res.ok) throw new Error('删除请求失败（' + res.status + '）');
     }
 
-    function deleteSelected() {
-      if (!selected.size || deleting) return;
-      if (isCollectPage) {
-        window.alert('收藏的目录不能删除，请使用取消收藏');
+    async function uncollectDirectory(id) {
+      var page = await fetch('/index/' + id, { credentials: 'same-origin' });
+      if (!page.ok) throw new Error('读取目录页失败（' + page.status + '）');
+      var html = await page.text();
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var links = doc.querySelectorAll('a[href]');
+      for (var i = 0; i < links.length; i++) {
+        var label = (links[i].textContent || '').trim();
+        if (label.indexOf('取消收藏') < 0) continue;
+        var href = links[i].getAttribute('href');
+        if (!href) continue;
+        var res = await fetch(href, { credentials: 'same-origin', redirect: 'follow' });
+        if (!res.ok) throw new Error('取消收藏失败（' + res.status + '）');
         return;
       }
-      var targets = selectedItems().filter(function (li) {
-        return li.dataset.uiSource === 'created';
-      });
-      if (!targets.length) {
-        window.alert('选中的都是收藏目录，不能删除；请使用取消收藏');
+      var form = doc.querySelector('form[action*="uncollect"]');
+      if (form) {
+        var action = form.getAttribute('action');
+        var method = (form.getAttribute('method') || 'POST').toUpperCase();
+        var data = new FormData();
+        Array.prototype.forEach.call(form.elements, function (el) {
+          if (!el.name || el.disabled) return;
+          if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
+          data.append(el.name, el.value);
+        });
+        var url = new URL(action, location.origin);
+        var opts = { credentials: 'same-origin', method: method };
+        if (method === 'GET') {
+          data.forEach(function (v, k) {
+            url.searchParams.append(k, v);
+          });
+        } else {
+          opts.body = data;
+        }
+        var formRes = await fetch(url.href, opts);
+        if (!formRes.ok) throw new Error('取消收藏失败（' + formRes.status + '）');
         return;
       }
-      var names = targets.map(function (li) {
-        return '「' + (li.dataset.uiTitle || dirIdOf(li)) + '」';
-      });
-      var lines = names.slice(0, 30).join('\n');
-      if (names.length > 30) lines += '\n…等 ' + names.length + ' 个';
-      var skipped = selected.size - targets.length;
-      if (skipped > 0) lines += '\n另有 ' + skipped + ' 个（非自建或未显示，不会删除）';
-      if (!window.confirm('确定删除以下 ' + targets.length + ' 个站点目录？此操作不可恢复，删除后文件夹中的记录也会消失：\n\n' + lines)) return;
-      runDelete(targets);
+      throw new Error('未找到取消收藏链接');
     }
 
-    async function runDelete(targets) {
+    function deleteSelected() {
+      if (!selected.size || deleting) return;
+      var all = selectedItems();
+      var created = all.filter(function (li) { return li.dataset.uiSource === 'created'; });
+      var collected = all.filter(function (li) { return li.dataset.uiSource !== 'created'; });
+      if (!created.length && !collected.length) return;
+      var names = all.slice(0, 30).map(function (li) {
+        return '「' + (li.dataset.uiTitle || dirIdOf(li)) + '」' +
+          (li.dataset.uiSource === 'created' ? '（删除）' : '（取消收藏）');
+      });
+      var lines = names.join('\n');
+      if (all.length > 30) lines += '\n…等 ' + all.length + ' 个';
+      var summary = [];
+      if (created.length) summary.push('删除站点目录 ' + created.length + ' 个');
+      if (collected.length) summary.push('取消收藏 ' + collected.length + ' 个');
+      if (!window.confirm('确定' + summary.join('，') + '？\n\n' + lines +
+        '\n\n自建目录删除后不可恢复；收藏目录只会取消收藏，不会删除原目录。')) return;
+      runDelete(created, collected);
+    }
+
+    async function runDelete(created, collected) {
       deleting = true;
       var done = [];
+      var unc = [];
       var failed = [];
-      for (var i = 0; i < targets.length; i++) {
-        var li = targets[i];
+      var total = created.length + collected.length;
+      var step = 0;
+      async function removeOne(li, fn, list) {
         var id = dirIdOf(li);
-        if (stats) stats.textContent = '正在删除 ' + (i + 1) + ' / ' + targets.length + '…';
+        step++;
+        if (stats) stats.textContent = '正在处理 ' + step + ' / ' + total + '…';
         try {
-          await deleteSiteIndex(id);
-          done.push(id);
+          await fn(id);
+          list.push(id);
           delete assign[id];
           li.remove();
         } catch (err) {
           failed.push({ title: li.dataset.uiTitle || id, message: (err && err.message) || String(err) });
         }
       }
-      var doneSet = new Set(done);
+      for (var i = 0; i < created.length; i++) {
+        await removeOne(created[i], deleteSiteIndex, done);
+      }
+      for (var j = 0; j < collected.length; j++) {
+        await removeOne(collected[j], uncollectDirectory, unc);
+      }
+      var removed = new Set(done.concat(unc));
       items = items.filter(function (li) {
-        return !doneSet.has(dirIdOf(li));
+        return !removed.has(dirIdOf(li));
       });
+      unc.forEach(function (id) { myCollectedIds.delete(id); });
       deleting = false;
       saveUserIndexState();
       exitMulti();
       renderUserIndex();
+      if (unc.length) applyCollectedMarks();
+      var okParts = [];
+      if (done.length) okParts.push('删除 ' + done.length + ' 个');
+      if (unc.length) okParts.push('取消收藏 ' + unc.length + ' 个');
       if (failed.length) {
-        window.alert('已删除 ' + done.length + ' 个，失败 ' + failed.length + ' 个：\n' + failed.map(function (f) {
+        window.alert((okParts.length ? okParts.join('，') + '，' : '') + '失败 ' + failed.length + ' 个：\n' + failed.map(function (f) {
           return '「' + f.title + '」' + f.message;
         }).join('\n'));
       } else {
-        window.alert('已删除 ' + done.length + ' 个目录。');
+        window.alert('已' + (okParts.join('，') || '完成') + '。');
       }
     }
 
@@ -7051,7 +7315,7 @@ readCharMeta(id, 'character', function (meta) {
         }, { signal: ac.signal });
         actions.appendChild(pickAll);
         actions.appendChild(archive);
-        if (isOwnPage && !isCollectPage) actions.appendChild(remove);
+        if (isOwnPage) actions.appendChild(remove);
         actions.appendChild(cancelMulti);
       } else if (selecting && folder) {
         title.textContent = '选择目录加入「' + folder.name + '」 · 已选 ' + selected.size;
@@ -8444,9 +8708,9 @@ function addToIndex(indexId) {
       });
   }
 
-  function starLoadAddable(username, subjectId) {
+  function starLoadAddable(username, subjectId, relatedCat) {
     var url = '/user/' + encodeURIComponent(username) + '/index?ajax=1&add_related=' +
-      encodeURIComponent(subjectId) + '&related_cat=0&keepThis=false';
+      encodeURIComponent(subjectId) + '&related_cat=' + encodeURIComponent(relatedCat || 0) + '&keepThis=false';
     return window.fetch(url, { credentials: 'include' })
       .then(function (res) { return res.text(); })
       .then(function (html) {
@@ -8461,11 +8725,12 @@ function addToIndex(indexId) {
       });
   }
 
-  function starSubjectState(username, subjectId, force) {
-    var key = username + ':' + subjectId;
+  function starSubjectState(username, subjectId, force, relatedCat) {
+    var cat = relatedCat || 0;
+    var key = username + ':' + cat + ':' + subjectId;
     var cached = starStateCache[key];
     if (!force && cached && Date.now() - cached.ts < 60 * 1000) return Promise.resolve(cached);
-    return Promise.all([starLoadDirs(username), starLoadAddable(username, subjectId)])
+    return Promise.all([starLoadDirs(username), starLoadAddable(username, subjectId, cat)])
       .then(function (parts) {
         var state = { ts: Date.now(), dirs: parts[0], addable: parts[1], done: false };
         state.done = state.dirs.some(function (d) { return !state.addable[d.id]; });
@@ -8474,7 +8739,32 @@ function addToIndex(indexId) {
       });
   }
 
-  function openStarPicker(subjectIds, onDone) {
+  function ensureRelationStar(item, id, relatedCat, className, signal) {
+    if (!item || !id || item.querySelector('.' + className)) return null;
+    var star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'bgm-idx-rel-star ' + className;
+    star.textContent = '☆';
+    star.title = '收录到我的目录';
+    star.setAttribute('aria-label', '收录到我的目录');
+    star.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      openStarPicker([id], function () {
+        star.textContent = '★';
+        star.classList.add('is-done');
+      }, relatedCat);
+    }, signal ? { signal: signal } : undefined);
+    var link = $('a.l', item) ||
+      item.querySelector('a[href^="/person/"]') ||
+      item.querySelector('a[href^="/character/"]');
+    if (link && link.parentNode) link.parentNode.insertBefore(star, link.nextSibling);
+    else item.appendChild(star);
+    return star;
+  }
+
+  function openStarPicker(subjectIds, onDone, relatedCat) {
+    var cat = relatedCat || 0;
     var username = currentUsername();
     var ids = [];
     (subjectIds || []).forEach(function (id) {
@@ -8482,7 +8772,7 @@ function addToIndex(indexId) {
       if (/^\d+$/.test(id) && ids.indexOf(id) < 0) ids.push(id);
     });
     if (!username || !ids.length) return;
-    Promise.all(ids.map(function (id) { return starSubjectState(username, id); }))
+    Promise.all(ids.map(function (id) { return starSubjectState(username, id, false, cat); }))
       .then(function (states) {
         var dirs = states[0].dirs;
         if (!dirs.length) {
@@ -8674,7 +8964,7 @@ function addToIndex(indexId) {
             if (!pairs.length) {
               loading = false;
               footer();
-              ids.forEach(function (id) { delete starStateCache[username + ':' + id]; });
+              ids.forEach(function (id) { delete starStateCache[username + ':' + cat + ':' + id]; });
               if (ok) {
                 msg.textContent = fail ? '成功 ' + ok + ' 个，失败 ' + fail + ' 个' : '已收录 ' + ok + ' 项';
                 if (typeof onDone === 'function') onDone();
@@ -8877,34 +9167,35 @@ function addToIndex(indexId) {
           <span class="bgm-idx-sr">搜索人物</span>
           <input id="bgm-idx-prsn-q" type="search" placeholder="搜索人物…" autocomplete="off">
         </label>
+        <div class="bgm-idx-row bgm-idx-row-sub">
+          <label class="bgm-idx-field">
+            <span>视图</span>
+            <select id="bgm-idx-prsn-view" aria-label="人物视图">
+              <option value="list">列表</option>
+              <option value="cover">封面</option>
+            </select>
+          </label>
+          <label class="bgm-idx-field" id="bgm-idx-prsn-size-wrap">
+            <span>大小</span>
+            <select id="bgm-idx-prsn-size" aria-label="人物封面大小">
+              <option value="small">小</option>
+              <option value="medium" selected>中</option>
+              <option value="large">大</option>
+            </select>
+          </label>
+          <label class="bgm-idx-field" id="bgm-idx-prsn-density-wrap">
+            <span>密度</span>
+            <select id="bgm-idx-prsn-density" aria-label="显示密度">
+              <option value="compact">紧凑</option>
+              <option value="relaxed">舒适</option>
+            </select>
+          </label>
+          <button type="button" id="bgm-idx-prsn-batch-erase" class="bgm-idx-btn" hidden>批量删除</button>
+        </div>
         <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
         <button type="button" id="bgm-idx-prsn-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
         <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
         <div id="bgm-idx-prsn-stats" class="bgm-idx-stats" aria-live="polite"></div>
-      </div>
-      <div class="bgm-idx-row bgm-idx-row-sub">
-        <label class="bgm-idx-field" id="bgm-idx-prsn-density-wrap">
-          <span>密度</span>
-          <select id="bgm-idx-prsn-density" aria-label="显示密度">
-            <option value="compact">紧凑</option>
-            <option value="relaxed">舒适</option>
-          </select>
-        </label>
-        <label class="bgm-idx-field">
-          <span>视图</span>
-          <select id="bgm-idx-prsn-view" aria-label="人物视图">
-            <option value="list">列表</option>
-            <option value="cover">封面</option>
-          </select>
-        </label>
-        <label class="bgm-idx-field" id="bgm-idx-prsn-size-wrap">
-          <span>大小</span>
-          <select id="bgm-idx-prsn-size" aria-label="人物封面大小">
-            <option value="small">小</option>
-            <option value="medium" selected>中</option>
-            <option value="large">大</option>
-          </select>
-        </label>
       </div>
     `;
     if (crt.parentNode) crt.parentNode.insertBefore(personToolbar, crt);
@@ -8934,10 +9225,28 @@ function addToIndex(indexId) {
       if (sizeWrap) sizeWrap.style.display = cover ? '' : 'none';
     }
     syncPersonViewControls();
+    setupRelationBatchErase({
+      button: $('#bgm-idx-prsn-batch-erase', personToolbar),
+      list: crt,
+      toolbar: personToolbar,
+      getItems: function () { return personListItems(); },
+      itemSelector: 'div[id^="item_person"]',
+      signal: personAc.signal,
+      after: function () {
+        personItems = personListItems();
+        if (personRender) personRender();
+      }
+    });
     applyPersonOrder();
     personItems = $$('div[id^="item_person"]', crt);
     personItems.forEach(function (item) {
       var pid = item.id.replace(/^item_person/, '');
+      ensureRelationStar(item, pid, 2, 'bgm-idx-prsn-star', personAc.signal);
+      $$('a', item).forEach(function (a) {
+        var label = String(a.textContent || '').trim();
+        if (label === '修改评价') a.textContent = '评价';
+        else if (label === '删除关联') a.textContent = '删除';
+      });
       readCharMeta(pid, 'person', function (meta) {
         if (!meta.nameCn) return;
         var nameLink = $('h3 a.l', item);
@@ -9100,7 +9409,9 @@ function addToIndex(indexId) {
       state.item.parentNode.insertBefore(ph, state.item);
       state.placeholder = ph;
       var ghost = state.item.cloneNode(true);
-      ghost.classList.add('bgm-idx-subj-ghost');
+      ghost.removeAttribute('id');
+      ghost.classList.add('bgm-idx-subj-ghost', 'bgm-idx-person-ghost');
+      if (crt.dataset.bgmPrsnView === 'cover') ghost.classList.add('is-cover');
       ghost.classList.remove('is-dragging');
       ghost.style.width = rect.width + 'px';
       ghost.style.height = rect.height + 'px';
@@ -9883,26 +10194,11 @@ if (isCollectionPage) {
     var username = currentUsername();
     if (!username) return;
     injectStyle();
-    var tabs = document.querySelector('ul.navTabs');
-    if (!tabs) return;
-    var collectLi = tabs.querySelector('li.collect');
-    if (!collectLi) {
-      $$('li', tabs).forEach(function (li) {
-        if (!collectLi && /取消收藏|收藏/.test(text(li))) collectLi = li;
-      });
-    }
-    if (!collectLi || tabs.querySelector('.bgm-idx-person-star')) return;
-    var li = document.createElement('li');
-    li.className = 'collect center bgm-idx-person-star';
-    var a = document.createElement('a');
-    a.href = 'javascript:;';
-    a.innerHTML = '<span class="title">收录</span>';
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      openStarPicker([personId]);
-    });
-    li.appendChild(a);
-    collectLi.parentNode.insertBefore(li, collectLi);
+    var heading = document.querySelector('#headerSubject h1.nameSingle') ||
+      document.querySelector('h1.nameSingle') ||
+      document.querySelector('#headerSubject h1');
+    if (!heading) return;
+    ensureRelationStar(heading, personId, 2, 'bgm-idx-person-star', null);
   }
 
   function startReader() {
