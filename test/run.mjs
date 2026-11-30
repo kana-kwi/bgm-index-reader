@@ -682,6 +682,7 @@ const domMobileFilter = createDomFrom(fixture, 'https://bgm.tv/index/103991', nu
 const mobileFilterDoc = domMobileFilter.window.document;
 const mobileFilterToggle = mobileFilterDoc.getElementById('bgm-idx-filter-toggle');
 assert.ok(mobileFilterToggle, 'mobile filter toggle exists');
+assert.equal(mobileFilterToggle.nextElementSibling.id, 'bgm-idx-shutdown', 'shutdown follows filter toggle');
 const mobileToolbar = mobileFilterDoc.getElementById('bgm-idx-toolbar');
 mobileFilterToggle.click();
 assert.ok(mobileToolbar.classList.contains('is-filter-open'), 'mobile filter opens');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.78
+// @version      0.1.79
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -247,6 +247,9 @@ html.bgm-idx-ready[data-theme="dark"] {
   cursor: not-allowed;
 }
 .bgm-idx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 26px;
   box-sizing: border-box;
   padding: 0 9px;
@@ -649,6 +652,9 @@ html.bgm-idx-ready[data-theme="dark"] {
   line-height: 1;
 }
 #browserItemList.bgm-idx-on > li.item[hidden] {
+  display: none !important;
+}
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item[hidden] {
   display: none !important;
 }
 #browserItemList.bgm-idx-on > li.bgm-idx-empty {
@@ -1724,6 +1730,12 @@ body.bgm-idx-folder-drag-active * {
   gap: 6px;
   flex-wrap: wrap;
 }
+.bgm-idx-ui-actions-more {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 #bgm-idx-ui-section {
   margin: 0 0 8px;
 }
@@ -2412,6 +2424,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   var subjectSortPicked = [];
   var subjectSortOriginal = [];
   var subjectSortSaving = false;
+  var subjectSortQueued = null;
   var collectionStatus = '';
   var collectionState = '';
   var collectionAllLoaded = false;
@@ -3887,7 +3900,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   }
 
   function saveSubjectOrder(ordered, original) {
-    if (subjectSortSaving) return;
+    if (subjectSortSaving) {
+      subjectSortQueued = { ordered: ordered, original: original };
+      return;
+    }
     var form = document.getElementById('ModifyRelatedForm');
     if (!form) {
       window.alert('仅目录作者可排序');
@@ -3906,6 +3922,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (!changes.length) {
       exitSubjectSort();
       applyState();
+      if (subjectSortQueued) {
+        var q0 = subjectSortQueued;
+        subjectSortQueued = null;
+        saveSubjectOrder(q0.ordered, q0.original);
+      }
       return;
     }
     subjectSortSaving = true;
@@ -3920,6 +3941,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       exitSubjectSort();
       applyState();
       window.alert('排序保存失败，已恢复原顺序');
+      if (subjectSortQueued) {
+        var q = subjectSortQueued;
+        subjectSortQueued = null;
+        saveSubjectOrder(q.ordered, q.original);
+      }
     }
     function rollback() {
       var pending = applied.slice().reverse();
@@ -3942,6 +3968,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         applySubjectOrder(ordered);
         exitSubjectSort();
         applyState();
+        if (subjectSortQueued) {
+          var q = subjectSortQueued;
+          subjectSortQueued = null;
+          saveSubjectOrder(q.ordered, q.original);
+        }
         return;
       }
       var c = changes[applied.length];
@@ -4092,8 +4123,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           return;
         }
         var rect = target.getBoundingClientRect();
-        var itemRect = state.item.getBoundingClientRect();
-        state.target = { item: target, after: (itemRect.top + itemRect.height / 2) > (rect.top + rect.height / 2) };
+        var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
+        state.target = { item: target, after: (ghostRect.top + ghostRect.height / 2) > (rect.top + rect.height / 2) };
         showSubjectDragFrame(rect);
       }, { passive: false, signal: ac.signal });
 
@@ -4449,6 +4480,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
         <button type="button" id="bgm-idx-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
         <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">筛选</button>
+        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
 
       </div>
       <div class="bgm-idx-row bgm-idx-row-sub">
@@ -4499,7 +4531,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           </select>
         </label>
         <button type="button" id="bgm-idx-batch-star" class="bgm-idx-btn" hidden>☆ 批量收录</button>
-        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+
         <div id="bgm-idx-chips" class="bgm-idx-chips" aria-live="polite" hidden></div>
         <div id="bgm-idx-stats" class="bgm-idx-stats" aria-live="polite"></div>
         <div id="bgm-idx-subject-sortbar" class="bgm-idx-subject-sortbar" hidden>
@@ -5087,6 +5119,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (!crtPending) return;
     if (crtPending.timer) clearTimeout(crtPending.timer);
     crtPending = null;
+    if (crtList) crtList.style.touchAction = '';
   }
 
   function beginCharacterDrag(state) {
@@ -5119,6 +5152,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var item = closest(e.target, '.bgm-idx-crt-item');
     if (!item || !$('a.tb_idx_rlt', item)) return;
     cancelCharacterPending();
+    if (e.pointerType !== 'mouse') crtList.style.touchAction = 'none';
     var state = {
       item: item,
       x: e.clientX,
@@ -5175,6 +5209,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (ph) ph.remove();
     state.placeholder = null;
     crtPending = null;
+    if (crtList) crtList.style.touchAction = '';
     crtSuppressClickUntil = Date.now() + 120;
     var items = characterItemsInDom();
     var changed = items.some(function (el, i) {
