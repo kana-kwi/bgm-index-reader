@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.95
+// @version      0.1.96
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -15,6 +15,9 @@
 // @match        https://bgm.tv/person/*
 // @match        https://bangumi.tv/person/*
 // @match        https://chii.in/person/*
+// @match        https://bgm.tv/character/*
+// @match        https://bangumi.tv/character/*
+// @match        https://chii.in/character/*
 // @match        https://bgm.tv/anime/list/*
 // @match        https://bgm.tv/book/list/*
 // @match        https://bgm.tv/music/list/*
@@ -56,9 +59,10 @@
   var isUserIndexPage = /^\/user\/[^/]+\/index(?:\/collect)?\/?$/.test(location.pathname);
   var isSubjectPage = /^\/subject\/\d+\/?$/.test(location.pathname);
   var isPersonPage = /^\/person\/\d+\/?$/.test(location.pathname);
+  var isCharacterPage = /^\/character\/(\d+)\/?$/.test(location.pathname);
   var isCollectionPage = /^\/(anime|book|music|game|real)\/list\/[^/]+(?:\/[a-z_]+)?\/?$/.test(location.pathname);
   var isBrowserPage = /^\/(anime|book|music|game|real)\/browser(?:\/|$)/.test(location.pathname);
-  if (!isDetailPage && !isUserIndexPage && !isSubjectPage && !isPersonPage && !isCollectionPage && !isBrowserPage) return;
+  if (!isDetailPage && !isUserIndexPage && !isSubjectPage && !isPersonPage && !isCharacterPage && !isCollectionPage && !isBrowserPage) return;
   if (window.__BGM_IDX_READER__) return;
   window.__BGM_IDX_READER__ = true;
 
@@ -1251,6 +1255,11 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   -webkit-box-decoration-break: clone;
 }
 .bgm-idx-crt-name {
+  pointer-events: none !important;
+  cursor: default !important;
+}
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name h3 a.l,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-extra {
   pointer-events: auto !important;
   cursor: pointer !important;
 }
@@ -2488,7 +2497,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 .bgm-idx-rel-star.is-done {
   color: var(--idx-accent);
 }
-#bgm-idx-star-btn {
+.bgm-idx-star-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -2504,19 +2513,19 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   vertical-align: middle;
   cursor: pointer;
 }
-#bgm-idx-star-btn:hover {
+.bgm-idx-star-btn:hover {
   background: color-mix(in srgb, var(--idx-accent) 10%, var(--idx-surface-1));
 }
-#bgm-idx-star-btn.is-inline {
+.bgm-idx-star-btn.is-inline {
   float: right;
   margin-left: 8px;
   margin-right: 0;
 }
-#bgm-idx-star-btn.is-done {
+.bgm-idx-star-btn.is-done {
   background: var(--idx-accent);
   color: #fff;
 }
-#bgm-idx-star-btn.is-float {
+.bgm-idx-star-btn.is-float {
   position: fixed;
   right: 20px;
   bottom: 120px;
@@ -2524,19 +2533,19 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   margin: 0;
   box-shadow: var(--idx-shadow-2);
 }
-#bgm-idx-star-btn {
+.bgm-idx-star-btn {
   opacity: .45;
   transition: opacity var(--idx-dur-fast) var(--idx-ease);
 }
-#panelInterestWrapper:hover #bgm-idx-star-btn,
-#bgm-idx-star-btn:hover,
-#bgm-idx-star-btn:focus-visible {
+#panelInterestWrapper:hover .bgm-idx-star-btn,
+.bgm-idx-star-btn:hover,
+.bgm-idx-star-btn:focus-visible {
   opacity: 1;
 }
-#bgm-idx-star-btn.is-float {
+.bgm-idx-star-btn.is-float {
   opacity: 1;
 }
-#bgm-idx-star-btn.is-done svg {
+.bgm-idx-star-btn.is-done svg {
   fill: currentColor;
 }
 .bgm-idx-star-mask {
@@ -5908,18 +5917,18 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         </label>
         <div class="bgm-idx-row bgm-idx-row-sub">
           <label class="bgm-idx-field">
+            <span>视图</span>
+            <select id="bgm-idx-crt-view" aria-label="角色视图">
+              <option value="grid">封面</option>
+              <option value="list">列表</option>
+            </select>
+          </label>
+          <label class="bgm-idx-field">
             <span>大小</span>
             <select id="bgm-idx-crt-size" aria-label="角色立绘大小">
               <option value="small">小</option>
               <option value="medium" selected>中</option>
               <option value="large">大</option>
-            </select>
-          </label>
-          <label class="bgm-idx-field">
-            <span>视图</span>
-            <select id="bgm-idx-crt-view" aria-label="角色视图">
-              <option value="grid">封面</option>
-              <option value="list">列表</option>
             </select>
           </label>
           <label class="bgm-idx-field">
@@ -5943,13 +5952,16 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (size) size.value = crt.dataset.bgmCrtSize || 'medium';
     var sizeWrap = size ? size.closest('.bgm-idx-field') : null;
     function syncCrtViewControls() {
-      if (sizeWrap) sizeWrap.style.display = crt.dataset.bgmCrtView === 'list' ? 'none' : '';
+      var listView = crt.dataset.bgmCrtView === 'list';
+      if (sizeWrap) sizeWrap.style.display = listView ? 'none' : '';
+      var infoWrap = infoSel ? infoSel.closest('.bgm-idx-field') : null;
+      if (infoWrap) infoWrap.style.display = listView ? 'none' : '';
     }
-    syncCrtViewControls();
     var crtViewSel = $('#bgm-idx-crt-view', crtToolbar);
     if (crtViewSel) crtViewSel.value = crt.dataset.bgmCrtView === 'list' ? 'list' : 'grid';
     var infoSel = $('#bgm-idx-crt-info', crtToolbar);
     if (infoSel) infoSel.value = crt.dataset.bgmCrtInfo || 'hover';
+    syncCrtViewControls();
     var stats = $('#bgm-idx-crt-stats', crtToolbar);
     crtFocusBtn = $('#bgm-idx-crt-focus', crtToolbar);
     var crtShutdown = $('#bgm-idx-shutdown', crtToolbar);
@@ -6065,6 +6077,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       var id = item.id.replace(/^item_character/, '');
       item.classList.add('bgm-idx-crt-item');
       item.dataset.bgmCrtId = id;
+      $$('a, img', item).forEach(function (el) { el.draggable = false; });
       item.dataset.bgmCrtName = text($('h3 a.l', item));
       item.title = item.dataset.bgmCrtName;
       var nameLayer = null;
@@ -6077,17 +6090,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       if (nameLayer) {
         nameLayer.classList.add('bgm-idx-crt-name');
       }
-      ensureRelationStar(item, id, 1, 'bgm-idx-crt-star', charAc.signal);
       item.addEventListener('click', function (e) {
         if (closest(e.target, '.bgm-idx-crt-act')) return;
         if (Date.now() < crtSuppressClickUntil) return;
         if (closest(e.target, 'a')) return;
-        var link = $('h3 a.l', item);
-        var href = link && link.getAttribute('href');
-        if (!href) return;
-        e.preventDefault();
-        e.stopPropagation();
-        window.location.href = href;
+        return;
       }, { capture: true, signal: charAc.signal });
       buildCharacterActions(item);
       queueCharacter(item);
@@ -8739,28 +8746,23 @@ function addToIndex(indexId) {
       });
   }
 
-  function ensureRelationStar(item, id, relatedCat, className, signal) {
-    if (!item || !id || item.querySelector('.' + className)) return null;
-    var star = document.createElement('button');
-    star.type = 'button';
-    star.className = 'bgm-idx-rel-star ' + className;
-    star.textContent = '☆';
-    star.title = '收录到我的目录';
-    star.setAttribute('aria-label', '收录到我的目录');
-    star.addEventListener('click', function (e) {
+  function starDetailButton(heading, id, relatedCat, className) {
+    if (!heading || !id || heading.querySelector('.' + className)) return null;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'bgm-idx-star-btn ' + className;
+    btn.title = '收录到我的目录';
+    btn.setAttribute('aria-label', '收录到我的目录');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.2 1 5.9-5.2-2.7-5.2 2.7 1-5.9-4.3-4.2 5.9-.9z"/></svg>';
+    btn.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
       openStarPicker([id], function () {
-        star.textContent = '★';
-        star.classList.add('is-done');
+        btn.classList.add('is-done');
       }, relatedCat);
-    }, signal ? { signal: signal } : undefined);
-    var link = $('a.l', item) ||
-      item.querySelector('a[href^="/person/"]') ||
-      item.querySelector('a[href^="/character/"]');
-    if (link && link.parentNode) link.parentNode.insertBefore(star, link.nextSibling);
-    else item.appendChild(star);
-    return star;
+    });
+    heading.appendChild(btn);
+    return btn;
   }
 
   function openStarPicker(subjectIds, onDone, relatedCat) {
@@ -9241,11 +9243,12 @@ function addToIndex(indexId) {
     personItems = $$('div[id^="item_person"]', crt);
     personItems.forEach(function (item) {
       var pid = item.id.replace(/^item_person/, '');
-      ensureRelationStar(item, pid, 2, 'bgm-idx-prsn-star', personAc.signal);
-      $$('a', item).forEach(function (a) {
-        var label = String(a.textContent || '').trim();
-        if (label === '修改评价') a.textContent = '评价';
-        else if (label === '删除关联') a.textContent = '删除';
+      $$('a, img', item).forEach(function (el) {
+        el.draggable = false;
+        if (el.tagName !== 'A') return;
+        var label = String(el.textContent || '').trim();
+        if (/修改(评价|评论)/.test(label)) el.textContent = '评价';
+        else if (label === '删除关联') el.textContent = '删除';
       });
       readCharMeta(pid, 'person', function (meta) {
         if (!meta.nameCn) return;
@@ -9393,7 +9396,10 @@ function addToIndex(indexId) {
       state.ghost = null;
       if (state.placeholder && state.placeholder.parentNode) state.placeholder.remove();
       state.placeholder = null;
-      if (state.item) state.item.classList.remove('is-dragging');
+      if (state.item) {
+        state.item.classList.remove('is-dragging');
+        state.item.style.removeProperty('display');
+      }
       personDrag = null;
     }
     function beginPersonDrag(state) {
@@ -9420,6 +9426,7 @@ function addToIndex(indexId) {
       document.body.appendChild(ghost);
       state.ghost = ghost;
       state.item.classList.add('is-dragging');
+      state.item.style.setProperty('display', 'none', 'important');
       document.documentElement.classList.add('bgm-idx-dragging');
       try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
       if (state.pointerType !== 'mouse' && !personScrollLock) {
@@ -9432,19 +9439,27 @@ function addToIndex(indexId) {
       if (!item || !crt.contains(item)) return;
       cancelPersonDrag();
       var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, timer: 0, active: false, target: null, ghost: null, placeholder: null };
-      state.timer = setTimeout(function () {
-        if (personDrag !== state) return;
-        state.timer = 0;
-        beginPersonDrag(state);
-      }, 380);
+      if (e.pointerType !== 'mouse') {
+        state.timer = setTimeout(function () {
+          if (personDrag !== state) return;
+          state.timer = 0;
+          beginPersonDrag(state);
+        }, 380);
+      }
       personDrag = state;
     }
     function onPersonPointerMove(e) {
       var state = personDrag;
       if (!state) return;
       if (!state.active) {
-        if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 8) cancelPersonDrag();
-        return;
+        if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) <= 8) return;
+        if (state.pointerType !== 'mouse') {
+          cancelPersonDrag();
+          return;
+        }
+        if (state.timer) clearTimeout(state.timer);
+        state.timer = 0;
+        beginPersonDrag(state);
       }
       if (e.cancelable) e.preventDefault();
       if (state.ghost) {
@@ -9544,6 +9559,9 @@ function addToIndex(indexId) {
     document.addEventListener('pointermove', onPersonPointerMove, { passive: false, signal: personAc.signal });
     document.addEventListener('pointerup', onPersonPointerUp, { signal: personAc.signal });
     document.addEventListener('pointercancel', onPersonPointerCancel, { signal: personAc.signal });
+    window.addEventListener('blur', function () {
+      if (personDrag) onPersonPointerCancel();
+    }, { signal: personAc.signal });
     crt.addEventListener('click', function (e) {
       if (Date.now() < personSuppressClickUntil) {
         e.preventDefault();
@@ -10194,17 +10212,33 @@ if (isCollectionPage) {
     var username = currentUsername();
     if (!username) return;
     injectStyle();
+    document.documentElement.classList.add('bgm-idx-ready');
     var heading = document.querySelector('#headerSubject h1.nameSingle') ||
       document.querySelector('h1.nameSingle') ||
       document.querySelector('#headerSubject h1');
     if (!heading) return;
-    ensureRelationStar(heading, personId, 2, 'bgm-idx-person-star', null);
+    starDetailButton(heading, personId, 2, 'bgm-idx-person-star');
+  }
+
+  function bootCharacterDetail() {
+    var characterId = (location.pathname.match(/^\/character\/(\d+)/) || [])[1];
+    if (!characterId) return;
+    var username = currentUsername();
+    if (!username) return;
+    injectStyle();
+    document.documentElement.classList.add('bgm-idx-ready');
+    var heading = document.querySelector('#headerSubject h1.nameSingle') ||
+      document.querySelector('h1.nameSingle') ||
+      document.querySelector('#headerSubject h1');
+    if (!heading) return;
+    starDetailButton(heading, characterId, 1, 'bgm-idx-crt-star');
   }
 
   function startReader() {
     if (isUserIndexPage) bootUserIndex();
     else if (isSubjectPage) bootSubject();
     else if (isPersonPage) bootPersonDetail();
+    else if (isCharacterPage) bootCharacterDetail();
     else if (isBrowserPage) bootBrowserStars();
     else boot();
   }

@@ -340,6 +340,21 @@ const crtView = charDoc.getElementById('bgm-idx-crt-view');
 assert.ok(crtView, 'character view control');
 change(domChar.window, crtView, 'list');
 assert.equal(crt.dataset.bgmCrtView, 'list', 'character view switched to list');
+const crtSub = charDoc.querySelector('#bgm-idx-toolbar .bgm-idx-row-sub');
+assert.ok(crtSub, 'character sub row exists');
+const crtOrder = [...crtSub.children].map((el) => {
+  if (el.id) return el.id;
+  const sel = el.querySelector('select');
+  return sel ? sel.id : '';
+});
+assert.deepEqual(crtOrder, ['bgm-idx-crt-view', 'bgm-idx-crt-size', 'bgm-idx-crt-info', 'bgm-idx-crt-batch-erase'], 'character control order view-size-info-erase');
+const crtInfoWrap = charDoc.getElementById('bgm-idx-crt-info').closest('.bgm-idx-field');
+assert.equal(crtSize.closest('.bgm-idx-field').style.display, 'none', 'character size hidden in list view');
+assert.equal(crtInfoWrap.style.display, 'none', 'character info hidden in list view');
+change(domChar.window, crtView, 'grid');
+assert.equal(crtSize.closest('.bgm-idx-field').style.display, '', 'character size shown in grid view');
+assert.equal(crtInfoWrap.style.display, '', 'character info shown in grid view');
+change(domChar.window, crtView, 'list');
 const secondAlias = secondChar.querySelector('h3 a.l');
 assert.ok(secondAlias && secondAlias.textContent.includes('结衣'), 'character chinese name displayed');
 const crtSearch = charDoc.getElementById('bgm-idx-crt-q');
@@ -369,7 +384,7 @@ const crtOpsFetch = (url, opts) => {
 const domCrtOps = createDomFrom(characterFixture, 'https://bgm.tv/index/72490?cat=character', null, crtOpsFetch, 'kanakwi');
 await new Promise((resolve) => setTimeout(resolve, 600));
 const crtOpsDoc = domCrtOps.window.document;
-assert.ok(crtOpsDoc.querySelector('#item_character100857 h3 a.l + .bgm-idx-crt-star'), 'character card star after name');
+assert.equal(crtOpsDoc.querySelector('.bgm-idx-crt-star'), null, 'character directory cards have no star');
 assert.ok(crtOpsDoc.getElementById('bgm-idx-crt-filter-toggle'), 'character mobile filter toggle');
 const crtOpsSub = crtOpsDoc.querySelector('#bgm-idx-toolbar .bgm-idx-row-sub');
 assert.ok(crtOpsSub && crtOpsSub.querySelector('#bgm-idx-crt-size'), 'character sub row controls');
@@ -459,7 +474,7 @@ const personOpsFetch = (url) => {
 const domPersonOps = createDomFrom(personOpsFixture, 'https://bgm.tv/index/72490?cat=person', null, personOpsFetch, 'kanakwi');
 await new Promise((resolve) => setTimeout(resolve, 600));
 const personOpsDoc = domPersonOps.window.document;
-assert.ok(personOpsDoc.querySelector('#item_person1 h3 a.l + .bgm-idx-prsn-star'), 'person star after name');
+assert.equal(personOpsDoc.querySelector('.bgm-idx-prsn-star'), null, 'person directory cards have no star');
 const personOpLabels = [...personOpsDoc.querySelectorAll('#item_person2 .rr a')].map((a) => a.textContent.trim());
 assert.ok(personOpLabels.includes('评价'), 'person modify label shortened');
 assert.ok(personOpLabels.includes('删除'), 'person erase label shortened');
@@ -1009,5 +1024,52 @@ crossDoc.querySelector('.bgm-idx-ui-folder-card').click();
 assert.ok(crossDoc.querySelector('.bgm-idx-ui-section-title').textContent.includes('未归档'), 'folder toggle back to loose');
 assert.ok(!crossDoc.getElementById('item_2').hidden, 'loose item visible after toggle');
 domCross.window.__BGM_IDX_READER_DESTROY__();
+
+const detailHtml = '<!DOCTYPE html><html><body><div id="headerSubject"><h1 class="nameSingle"><a href="/person/1" title="人物名">人物名</a> <small class="grey">人物别名</small></h1></div></body></html>';
+const domPersonDetail = createDomFrom(detailHtml, 'https://bgm.tv/person/1', null, null, 'kanakwi');
+const personDetailDoc = domPersonDetail.window.document;
+assert.ok(personDetailDoc.documentElement.classList.contains('bgm-idx-ready'), 'person detail adds ready class for css vars');
+const personDetailStar = personDetailDoc.querySelector('#headerSubject h1.nameSingle .bgm-idx-star-btn.bgm-idx-person-star');
+assert.ok(personDetailStar, 'person detail star capsule exists');
+assert.equal(personDetailStar.previousElementSibling.tagName, 'SMALL', 'person detail star after alias');
+assert.equal(personDetailStar.parentElement.tagName, 'H1', 'person detail star inside heading');
+
+const charDetailHtml = detailHtml
+  .replace('/person/1', '/character/1')
+  .replace('人物名', '角色名')
+  .replace('人物别名', '角色别名');
+const domCharDetail = createDomFrom(charDetailHtml, 'https://bgm.tv/character/1', null, null, 'kanakwi');
+const charDetailDoc = domCharDetail.window.document;
+assert.ok(charDetailDoc.documentElement.classList.contains('bgm-idx-ready'), 'character detail adds ready class');
+const charDetailStar = charDetailDoc.querySelector('#headerSubject h1.nameSingle .bgm-idx-star-btn.bgm-idx-crt-star');
+assert.ok(charDetailStar, 'character detail star capsule exists');
+assert.equal(charDetailStar.previousElementSibling.tagName, 'SMALL', 'character detail star after alias');
+
+const domDrag = createDomFrom(personFixture, 'https://bgm.tv/index/72490?cat=person', null, null, 'kanakwi');
+await new Promise((resolve) => setTimeout(resolve, 400));
+const dragDoc = domDrag.window.document;
+const dragItem = dragDoc.getElementById('item_person1');
+function firePointer(type, x, y, target) {
+  const e = new domDrag.window.Event(type, { bubbles: true, cancelable: true });
+  e.clientX = x;
+  e.clientY = y;
+  e.pointerId = 1;
+  e.pointerType = 'mouse';
+  e.button = 0;
+  (target || dragDoc).dispatchEvent(e);
+}
+firePointer('pointerdown', 10, 10, dragItem);
+firePointer('pointerup', 10, 10);
+assert.equal(dragDoc.querySelector('.bgm-idx-person-ghost'), null, 'plain click creates no ghost card');
+firePointer('pointerdown', 10, 10, dragItem);
+firePointer('pointermove', 40, 40);
+const dragGhost = dragDoc.querySelector('.bgm-idx-person-ghost');
+assert.ok(dragGhost, 'mouse drag creates one ghost card');
+assert.equal(dragGhost.id, '', 'ghost card has no duplicate id');
+assert.equal(dragItem.style.display, 'none', 'original card hidden while dragging');
+firePointer('pointerup', 40, 40);
+assert.equal(dragDoc.querySelector('.bgm-idx-person-ghost'), null, 'ghost removed after drop');
+assert.equal(dragItem.style.display, '', 'original card restored after drop');
+domDrag.window.__BGM_IDX_READER_DESTROY__();
 
 console.log('all tests passed');
