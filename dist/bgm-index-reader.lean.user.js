@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.80
+// @version      0.1.81
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -122,7 +122,6 @@
             <option value="large">\u5927</option>
           </select>
         </label>
-        <button type="button" id="bgm-idx-subject-sort" class="bgm-idx-btn" hidden>\u6279\u91CF\u6392\u5E8F</button>
         <label id="bgm-idx-grid-info-wrap" class="bgm-idx-field" hidden>
           <span>\u4FE1\u606F</span>
           <select id="bgm-idx-grid-info" aria-label="\u5C01\u9762\u4FE1\u606F\u663E\u793A">
@@ -130,6 +129,7 @@
             <option value="always">\u5E38\u663E</option>
           </select>
         </label>
+        <button type="button" id="bgm-idx-subject-sort" class="bgm-idx-btn" hidden>\u6279\u91CF\u6392\u5E8F</button>
         <button type="button" id="bgm-idx-batch-star" class="bgm-idx-btn" hidden>\u2606 \u6279\u91CF\u6536\u5F55</button>
 
         <div id="bgm-idx-chips" class="bgm-idx-chips" aria-live="polite" hidden></div>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.80
+// @version      0.1.81
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -4541,7 +4541,6 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="large">大</option>
           </select>
         </label>
-        <button type="button" id="bgm-idx-subject-sort" class="bgm-idx-btn" hidden>批量排序</button>
         <label id="bgm-idx-grid-info-wrap" class="bgm-idx-field" hidden>
           <span>信息</span>
           <select id="bgm-idx-grid-info" aria-label="封面信息显示">
@@ -4549,6 +4548,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="always">常显</option>
           </select>
         </label>
+        <button type="button" id="bgm-idx-subject-sort" class="bgm-idx-btn" hidden>批量排序</button>
         <button type="button" id="bgm-idx-batch-star" class="bgm-idx-btn" hidden>☆ 批量收录</button>
 
         <div id="bgm-idx-chips" class="bgm-idx-chips" aria-live="polite" hidden></div>
