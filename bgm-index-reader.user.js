@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.4
+// @version      0.2.5
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -141,10 +141,11 @@ html.bgm-idx-ready[data-theme="dark"] {
   position: -webkit-sticky;
   position: sticky;
   top: var(--idx-sticky-top);
-  z-index: 20;
+  z-index: 1000;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow: visible !important;
   box-sizing: border-box;
   margin: var(--idx-space-2) 0 var(--idx-space-3);
   padding: var(--idx-space-2);
@@ -1119,7 +1120,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 60;
+  z-index: 1000;
   min-width: 118px;
   display: flex;
   flex-direction: column;
@@ -1944,16 +1945,23 @@ body.bgm-idx-folder-drag-active * {
 .bgm-idx-ui-actions-more {
   display: contents;
 }
-#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item {
-  touch-action: none;
+#browserItemList.bgm-idx-on > li.item {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item a,
-#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item img,
+#browserItemList.bgm-idx-on > li.item a,
+#browserItemList.bgm-idx-on > li.item img,
 .bgm-idx-person-list > div[id^="item_person"] a,
-.bgm-idx-person-list > div[id^="item_person"] img {
+.bgm-idx-person-list > div[id^="item_person"] img,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] a,
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] img {
+  -webkit-touch-callout: none;
+}
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] *,
+.bgm-idx-person-list > div[id^="item_person"] * {
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-touch-callout: none;
 }
 #bgm-idx-ui-section {
@@ -1990,6 +1998,7 @@ body.bgm-idx-folder-drag-active * {
   .bgm-idx-ui-section-actions {
     margin-left: auto;
     justify-content: flex-end;
+    flex-wrap: nowrap;
   }
 }
 .bgm-idx-ui-section-desc {
@@ -2056,6 +2065,10 @@ body.bgm-idx-folder-drag-active * {
   z-index: 60 !important;
   pointer-events: none !important;
   opacity: 1 !important;
+  visibility: visible !important;
+  content-visibility: visible !important;
+  will-change: transform;
+  color: var(--idx-text-1) !important;
   box-shadow: var(--idx-shadow-2);
   background: var(--idx-surface-1) !important;
   border-radius: 8px;
@@ -2579,9 +2592,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   bottom: 8px;
   left: auto;
   top: auto;
-  z-index: 5;
+  z-index: 30;
   width: 16px;
   height: 16px;
+  visibility: visible !important;
+  opacity: 1 !important;
   accent-color: var(--idx-accent);
   cursor: pointer;
 }
@@ -4500,7 +4515,15 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (!toolbar) return;
     var items = getItems();
     var hasScore = items.some(function (li) { return !!li.dataset.bgmScore; });
-    var hasState = items.some(function (li) { return li.dataset.bgmState && li.dataset.bgmState !== 'none'; });
+    var hasState = items.some(function (li) {
+      var st = li.dataset.bgmState;
+      if (!st || st === 'none') {
+        st = readState(li);
+        li.dataset.bgmState = st;
+        renderStateBadge(li);
+      }
+      return st && st !== 'none';
+    });
     var canFetchScore = !!window.fetch && items.some(function (li) { return !!subjectId(li); });
     var canFetchState = isOtherDirectory && !!window.fetch && !!currentUsername() && items.some(function (li) { return !!subjectId(li); });
     var scoreAvailable = hasScore || canFetchScore;
@@ -4889,7 +4912,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       }, { signal: ac.signal });
 
       list.addEventListener('contextmenu', function (e) {
-        if (touchDrag && touchDrag.active) e.preventDefault();
+        if (closest(e.target, 'li.item')) e.preventDefault();
       }, { signal: ac.signal });
 
       list.addEventListener('click', function (e) {
@@ -5994,8 +6017,7 @@ toolbar = document.createElement('div');
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!crtList) return;
     if (closest(e.target, '.bgm-idx-crt-act')) return;
-    if (closest(e.target, '.bgm-idx-crt-name')) return;
-    if (closest(e.target, '.bgm-idx-crt-item h3 a.l')) return;
+
     var item = closest(e.target, '.bgm-idx-crt-item');
     if (!item || !$('a.tb_idx_rlt', item)) return;
     cancelCharacterPending();
@@ -6112,6 +6134,9 @@ toolbar = document.createElement('div');
   function enableCharacterDrag() {
     if (!crtList) return;
     crtList.addEventListener('pointerdown', onCharacterPointerDown, { signal: charAc.signal });
+    crtList.addEventListener('contextmenu', function (e) {
+      if (closest(e.target, 'div[id^="item_character"]')) e.preventDefault();
+    }, { signal: charAc.signal });
     crtList.addEventListener('click', onCharacterClickCapture, { capture: true, signal: charAc.signal });
     document.addEventListener('pointermove', onCharacterPointerMove, { passive: false, signal: charAc.signal });
     document.addEventListener('pointerup', onCharacterPointerUp, { signal: charAc.signal });
@@ -7663,7 +7688,7 @@ activeFolder = null;
           var on = actions.classList.toggle('is-open');
           moreBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
         }, { signal: ac.signal });
-        moreBtn.style.marginLeft = 'auto';
+
         actions.appendChild(moreBtn);
         actions.appendChild(more);
       }
