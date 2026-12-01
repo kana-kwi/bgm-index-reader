@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.6
+// @version      0.2.7
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1963,6 +1963,15 @@ body.bgm-idx-folder-drag-active * {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item a,
+#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item img,
+#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item button {
+  pointer-events: none !important;
+}
+.browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"] > a.avatar,
+.browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"] > a.avatar img {
+  pointer-events: none !important;
 }
 #bgm-idx-ui-section {
   margin: 0 0 8px;
@@ -4860,18 +4869,20 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (window.PointerEvent) {
 
       list.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'mouse') return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (!subjectSortPick && (isCollectionPage || !(owner && currentUsername() && owner === currentUsername()))) return;
         if (closest(e.target, '.bgm-idx-subj-pick')) return;
         var item = closest(e.target, 'li.item');
         if (!item || !list.contains(item) || item.classList.contains('bgm-idx-group')) return;
         cancelTouchPending();
         var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, timer: 0, active: false, target: null, ghost: null, placeholder: null };
-        state.timer = setTimeout(function () {
-          if (touchDrag !== state) return;
-          state.timer = 0;
-          beginTouchDrag(state);
-        }, 380);
+        if (e.pointerType !== 'mouse') {
+          state.timer = setTimeout(function () {
+            if (touchDrag !== state) return;
+            state.timer = 0;
+            beginTouchDrag(state);
+          }, 380);
+        }
         touchDrag = state;
       }, { signal: ac.signal });
 
@@ -4879,8 +4890,16 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         var state = touchDrag;
         if (!state) return;
         if (!state.active) {
-          if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 16) cancelTouchPending();
-          return;
+          var dist = Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y);
+          if (state.pointerType === 'mouse') {
+            if (dist <= 8) return;
+            if (state.timer) clearTimeout(state.timer);
+            state.timer = 0;
+            beginTouchDrag(state);
+          } else {
+            if (dist > 16) cancelTouchPending();
+            return;
+          }
         }
         if (e.cancelable) e.preventDefault();
         state.item.style.transform = 'translate(' + (e.clientX - state.x) + 'px,' + (e.clientY - state.y) + 'px)';
@@ -4946,7 +4965,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     }
 
     getItems().forEach(function (li) {
-      li.draggable = !touchSort;
+      li.draggable = false;
       $$('a, img', li).forEach(function (el) { el.draggable = false; });
       li.addEventListener('dragstart', function (e) {
         if (subjectSortPick) {

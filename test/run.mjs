@@ -884,7 +884,7 @@ const sortDoc = domSort.window.document;
 const sortBtn = sortDoc.getElementById('bgm-idx-subject-sort');
 assert.ok(sortBtn, 'subject sort button exists');
 assert.equal(sortBtn.hidden, false, 'subject sort button visible for owner');
-assert.equal(sortDoc.getElementById('item_1').draggable, true, 'subject drag bound');
+assert.equal(sortDoc.getElementById('item_1').draggable, false, 'native drag disabled; pointer drag used');
 sortDoc.querySelector('#bgm-idx-view button[data-view="list"]').click();
 await new Promise((resolve) => setTimeout(resolve, 100));
 sortBtn.click();
