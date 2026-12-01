@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.8
+// @version      0.2.9
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2575,7 +2575,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 }
 .bgm-idx-ui-drop-frame {
   position: fixed;
-  z-index: 9999;
+  z-index: 50;
   box-sizing: border-box;
   pointer-events: none;
   border: 2px dashed var(--idx-accent);
@@ -4964,6 +4964,20 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         clearTouchDrag(state);
       }, { signal: ac.signal });
 
+      window.addEventListener('touchend', function () {
+        setTimeout(function () {
+          if (!touchDrag) return;
+          var state = touchDrag;
+          if (state.active) {
+            touchDrag = null;
+            removeSubjectDragFrame();
+            clearTouchDrag(state);
+          } else {
+            cancelTouchPending();
+          }
+        }, 120);
+      }, { passive: true, signal: ac.signal });
+
       list.addEventListener('contextmenu', function (e) {
         if (closest(e.target, 'li.item')) e.preventDefault();
       }, { signal: ac.signal });
@@ -6208,6 +6222,11 @@ toolbar = document.createElement('div');
     document.addEventListener('pointermove', onCharacterPointerMove, { passive: false, signal: charAc.signal });
     document.addEventListener('pointerup', onCharacterPointerUp, { signal: charAc.signal });
     document.addEventListener('pointercancel', onCharacterPointerCancel, { signal: charAc.signal });
+    window.addEventListener('touchend', function () {
+      setTimeout(function () {
+        if (crtPending) onCharacterPointerCancel();
+      }, 120);
+    }, { passive: true, signal: charAc.signal });
   }
 
   function buildCharacterToolbar(crt, items) {
@@ -9859,6 +9878,13 @@ function beginPersonDrag(state) {
     document.addEventListener('pointermove', onPersonPointerMove, { passive: false, signal: personAc.signal });
     document.addEventListener('pointerup', onPersonPointerUp, { signal: personAc.signal });
     document.addEventListener('pointercancel', onPersonPointerCancel, { signal: personAc.signal });
+    window.addEventListener('touchend', function () {
+      setTimeout(function () {
+        if (!personDrag) return;
+        if (personDrag.active) onPersonPointerCancel();
+        else cancelPersonDrag();
+      }, 120);
+    }, { passive: true, signal: personAc.signal });
     window.addEventListener('blur', function () {
       if (personDrag) onPersonPointerCancel();
     }, { signal: personAc.signal });
