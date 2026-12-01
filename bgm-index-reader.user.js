@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.10
+// @version      0.2.12
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -4707,9 +4707,9 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     });
   }
 
-  function saveSubjectOrder(ordered, original) {
+  function saveSubjectOrder(ordered, original, keepLocal) {
     if (subjectSortSaving) {
-      subjectSortQueued = { ordered: ordered, original: original };
+      subjectSortQueued = { ordered: ordered, original: original, keepLocal: keepLocal };
       return;
     }
     var form = document.getElementById('ModifyRelatedForm');
@@ -4733,7 +4733,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       if (subjectSortQueued) {
         var q0 = subjectSortQueued;
         subjectSortQueued = null;
-        saveSubjectOrder(q0.ordered, q0.original);
+        saveSubjectOrder(q0.ordered, q0.original, q0.keepLocal);
       }
       return;
     }
@@ -4742,6 +4742,17 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var applied = [];
     function restore() {
       subjectSortSaving = false;
+      if (keepLocal) {
+        applySubjectOrder(ordered);
+        exitSubjectSort();
+        applyState();
+        if (subjectSortQueued) {
+          var qLocal = subjectSortQueued;
+          subjectSortQueued = null;
+          saveSubjectOrder(qLocal.ordered, qLocal.original, qLocal.keepLocal);
+        }
+        return;
+      }
       original.forEach(function (li, i) {
         li.dataset.bgmIndex = String(i);
       });
@@ -4752,7 +4763,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       if (subjectSortQueued) {
         var q = subjectSortQueued;
         subjectSortQueued = null;
-        saveSubjectOrder(q.ordered, q.original);
+        saveSubjectOrder(q.ordered, q.original, q.keepLocal);
       }
     }
     function rollback() {
@@ -4779,7 +4790,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         if (subjectSortQueued) {
           var q = subjectSortQueued;
           subjectSortQueued = null;
-          saveSubjectOrder(q.ordered, q.original);
+          saveSubjectOrder(q.ordered, q.original, q.keepLocal);
         }
         return;
       }
@@ -4929,6 +4940,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       }, { passive: false, signal: ac.signal });
 
       function finishTouchDrag(state, commit) {
+
         if (!state || !state.active) return;
         if (state.timer) clearTimeout(state.timer);
         var original = state.original;
@@ -4936,6 +4948,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         removeSubjectDragFrame();
         clearTouchDrag(state);
         if (!commit || !target || !target.item || target.item === state.item || !list.contains(target.item)) return;
+        componentMutation = true;
         var targetParent = target.item.parentNode;
         if (target.mode === 'swap' && state.item.parentNode === targetParent) {
           swapNodes(state.item, target.item);
@@ -4945,10 +4958,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           targetParent.insertBefore(state.item, target.item);
         }
         if (document.getElementById('ModifyRelatedForm')) {
+          getItems().forEach(function (li, i) { li.dataset.bgmIndex = String(i); });
+
           applyState();
-          saveSubjectOrder(getItems(), original);
+          saveSubjectOrder(getItems(), original, true);
         } else {
           getItems().forEach(function (li, i) { li.dataset.bgmIndex = String(i); });
+          setTimeout(function () { componentMutation = false; }, 400);
         }
       }
 
@@ -4961,6 +4977,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         }
         touchDrag = null;
         suppressTouchClick = Date.now() + 300;
+
         finishTouchDrag(state, true);
       }, { signal: ac.signal });
 
