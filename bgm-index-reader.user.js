@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.9
+// @version      0.2.10
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -4928,6 +4928,30 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         showSubjectDragFrame(targetRect, mode);
       }, { passive: false, signal: ac.signal });
 
+      function finishTouchDrag(state, commit) {
+        if (!state || !state.active) return;
+        if (state.timer) clearTimeout(state.timer);
+        var original = state.original;
+        var target = state.target;
+        removeSubjectDragFrame();
+        clearTouchDrag(state);
+        if (!commit || !target || !target.item || target.item === state.item || !list.contains(target.item)) return;
+        var targetParent = target.item.parentNode;
+        if (target.mode === 'swap' && state.item.parentNode === targetParent) {
+          swapNodes(state.item, target.item);
+        } else if (target.mode === 'after') {
+          targetParent.insertBefore(state.item, target.item.nextSibling);
+        } else {
+          targetParent.insertBefore(state.item, target.item);
+        }
+        if (document.getElementById('ModifyRelatedForm')) {
+          applyState();
+          saveSubjectOrder(getItems(), original);
+        } else {
+          getItems().forEach(function (li, i) { li.dataset.bgmIndex = String(i); });
+        }
+      }
+
       document.addEventListener('pointerup', function () {
         var state = touchDrag;
         if (!state) return;
@@ -4937,31 +4961,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         }
         touchDrag = null;
         suppressTouchClick = Date.now() + 300;
-        if (state.timer) clearTimeout(state.timer);
-        var original = state.original;
-        var target = state.target;
-        removeSubjectDragFrame();
-        clearTouchDrag(state);
-        if (target && target.item && target.item !== state.item && list.contains(target.item)) {
-          var targetParent = target.item.parentNode;
-          if (target.mode === 'swap' && state.item.parentNode === targetParent) {
-            swapNodes(state.item, target.item);
-          } else if (target.mode === 'after') {
-            targetParent.insertBefore(state.item, target.item.nextSibling);
-          } else {
-            targetParent.insertBefore(state.item, target.item);
-          }
-          applyState();
-          saveSubjectOrder(getItems(), original);
-        }
+        finishTouchDrag(state, true);
       }, { signal: ac.signal });
 
       document.addEventListener('pointercancel', function () {
         var state = touchDrag;
         touchDrag = null;
-        if (!state || !state.active) return;
-        removeSubjectDragFrame();
-        clearTouchDrag(state);
+        finishTouchDrag(state, false);
       }, { signal: ac.signal });
 
       window.addEventListener('touchend', function () {
@@ -4970,8 +4976,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           var state = touchDrag;
           if (state.active) {
             touchDrag = null;
-            removeSubjectDragFrame();
-            clearTouchDrag(state);
+            finishTouchDrag(state, true);
           } else {
             cancelTouchPending();
           }
@@ -6224,7 +6229,10 @@ toolbar = document.createElement('div');
     document.addEventListener('pointercancel', onCharacterPointerCancel, { signal: charAc.signal });
     window.addEventListener('touchend', function () {
       setTimeout(function () {
-        if (crtPending) onCharacterPointerCancel();
+        if (crtPending) {
+          if (crtPending.dragging) onCharacterPointerUp();
+          else onCharacterPointerCancel();
+        }
       }, 120);
     }, { passive: true, signal: charAc.signal });
   }
@@ -9881,7 +9889,7 @@ function beginPersonDrag(state) {
     window.addEventListener('touchend', function () {
       setTimeout(function () {
         if (!personDrag) return;
-        if (personDrag.active) onPersonPointerCancel();
+        if (personDrag.active) onPersonPointerUp();
         else cancelPersonDrag();
       }, 120);
     }, { passive: true, signal: personAc.signal });
