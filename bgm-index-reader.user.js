@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.1
+// @version      0.2.2
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -249,6 +249,14 @@ html.bgm-idx-ready[data-theme="dark"] {
   height: 26px;
   width: 72px;
   max-width: 72px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 1px solid var(--idx-border);
+  border-radius: var(--idx-radius-sm);
+  background: var(--idx-surface-1);
+  color: var(--idx-text-1);
+  font: inherit;
+  font-size: 11px;
 }
 
 .bgm-idx-toolbar select:focus-visible {
