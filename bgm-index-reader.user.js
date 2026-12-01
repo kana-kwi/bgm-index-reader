@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.3
+// @version      0.2.4
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -3436,6 +3436,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   }
 
   function readState(li) {
+    var direct = $('a[title="修改收藏"]', li);
+    if (direct) {
+      var directState = stateOfText(text(direct).trim());
+      if (directState) return directState;
+    }
     var block = $(SEL.collectBlock, li);
     if (block) {
       var mark = block.querySelector('a[title="修改收藏"]') || block.querySelector('span');
@@ -7447,6 +7452,7 @@ readCharMeta(id, 'character', function (meta) {
     }
 
     function buildSectionHead(visible, active, matched) {
+      var sortButtonLabel = window.matchMedia && window.matchMedia('(max-width: 720px)').matches ? '排序' : '批量排序';
       sectionHead.innerHTML = '';
       var row = document.createElement('div');
       row.className = 'bgm-idx-ui-section-row';
@@ -7601,7 +7607,7 @@ activeFolder = null;
         var pickFolder = makeBtn('多选');
         pickFolder.disabled = !visible.length;
         pickFolder.addEventListener('click', enterMulti, { signal: ac.signal });
-        var sortFolder = makeBtn('批量排序');
+        var sortFolder = makeBtn(sortButtonLabel);
         sortFolder.disabled = !visible.length;
         sortFolder.addEventListener('click', enterSortPick, { signal: ac.signal });
         var more = document.createElement('span');
@@ -7641,7 +7647,7 @@ activeFolder = null;
         var pickLoose = makeBtn('多选');
         pickLoose.disabled = !visible.length;
         pickLoose.addEventListener('click', enterMulti, { signal: ac.signal });
-        var sortLoose = makeBtn('批量排序');
+        var sortLoose = makeBtn(sortButtonLabel);
         sortLoose.disabled = !visible.length;
         sortLoose.addEventListener('click', enterSortPick, { signal: ac.signal });
         var more = document.createElement('span');
