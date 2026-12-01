@@ -126,7 +126,8 @@ const row1 = doc.getElementById('bgm-idx-focus').closest('.bgm-idx-row');
 const row2 = doc.getElementById('bgm-idx-density').closest('.bgm-idx-row-sub');
 assert.ok(row1, 'toolbar first row');
 assert.ok(row2, 'density in second row');
-assert.ok(staffBtn.closest('.bgm-idx-row-sub'), 'staff in filter row');
+assert.ok(!staffBtn.closest('.bgm-idx-row-sub'), 'staff outside filter row');
+assert.equal(staffBtn.nextElementSibling && staffBtn.nextElementSibling.id, 'bgm-idx-focus', 'staff before focus');
 assert.ok(!doc.getElementById('bgm-idx-focus').closest('.bgm-idx-row-sub'), 'focus outside filter row');
 
 doc.querySelector('#bgm-idx-view button[data-view="list"]').click();
@@ -350,7 +351,7 @@ const crtOrder = [...crtSub.children].map((el) => {
 assert.deepEqual(crtOrder, ['bgm-idx-crt-view', 'bgm-idx-crt-size', 'bgm-idx-crt-info', 'bgm-idx-crt-batch-erase'], 'character control order view-size-info-erase');
 const crtInfoWrap = charDoc.getElementById('bgm-idx-crt-info').closest('.bgm-idx-field');
 assert.equal(crtSize.closest('.bgm-idx-field').style.display, 'none', 'character size hidden in list view');
-assert.equal(crtInfoWrap.style.display, 'none', 'character info hidden in list view');
+assert.equal(crtInfoWrap.style.display, '', 'character info shown in list view');
 change(domChar.window, crtView, 'grid');
 assert.equal(crtSize.closest('.bgm-idx-field').style.display, '', 'character size shown in grid view');
 assert.equal(crtInfoWrap.style.display, '', 'character info shown in grid view');
@@ -1063,13 +1064,12 @@ firePointer('pointerup', 10, 10);
 assert.equal(dragDoc.querySelector('.bgm-idx-person-ghost'), null, 'plain click creates no ghost card');
 firePointer('pointerdown', 10, 10, dragItem);
 firePointer('pointermove', 40, 40);
-const dragGhost = dragDoc.querySelector('.bgm-idx-person-ghost');
-assert.ok(dragGhost, 'mouse drag creates one ghost card');
-assert.equal(dragGhost.id, '', 'ghost card has no duplicate id');
-assert.equal(dragItem.style.display, 'none', 'original card hidden while dragging');
+assert.equal(dragDoc.querySelector('.bgm-idx-person-ghost'), null, 'no ghost clone during drag');
+assert.ok(dragItem.style.transform.indexOf('translate(') === 0, 'original card follows pointer via transform');
+assert.ok(dragItem.classList.contains('is-dragging'), 'original card marked dragging');
 firePointer('pointerup', 40, 40);
-assert.equal(dragDoc.querySelector('.bgm-idx-person-ghost'), null, 'ghost removed after drop');
-assert.equal(dragItem.style.display, '', 'original card restored after drop');
+assert.equal(dragItem.style.transform, '', 'transform cleared after drop');
+assert.ok(!dragItem.classList.contains('is-dragging'), 'dragging class cleared after drop');
 domDrag.window.__BGM_IDX_READER_DESTROY__();
 
 const staleCloud = { folders: [], assign: {}, savedAt: 1 };
@@ -1133,5 +1133,22 @@ assert.equal(sortTouchDoc.querySelectorAll('.bgm-idx-subj-ghost').length, 1, 'to
 fireSortPointer('pointerup', 10, 200);
 assert.equal(sortTouchDoc.querySelector('.bgm-idx-subj-ghost'), null, 'touch sort ghost removed after drop');
 domSortTouch.window.__BGM_IDX_READER_DESTROY__();
+
+const twoWallHtml = '<!DOCTYPE html><html><body><div id="columnSubjectBrowserA"><div class="grp_box clearit"><a href="/user/kanakwi" class="avatar"><img src="x"></a></div>'
+  + '<div class="browserCrtList" id="charWall"><div id="item_character100857" class="light_even clearit"><a href="/character/100857" class="avatar"><img src="x"></a><div><h3><a href="/character/100857" class="l">角色名</a></h3></div></div></div>'
+  + '<div class="browserCrtList" id="personWall"><div id="item_person1" class="light_even clearit"><a href="/person/1" class="avatar"><img src="x"></a><div><h3><a href="/person/1" class="l">人物名</a></h3></div></div></div>'
+  + '</div></body></html>';
+const domTwoWall = createDomFrom(twoWallHtml, 'https://bgm.tv/index/999', null, null, 'kanakwi');
+await new Promise((resolve) => setTimeout(resolve, 400));
+const twoWallDoc = domTwoWall.window.document;
+const charWall = twoWallDoc.getElementById('charWall');
+const personWall = twoWallDoc.getElementById('personWall');
+assert.ok(twoWallDoc.getElementById('bgm-idx-crt-view'), 'two wall character toolbar');
+assert.ok(twoWallDoc.getElementById('bgm-idx-person-toolbar'), 'two wall person toolbar');
+assert.ok(charWall.classList.contains('bgm-idx-crt-on'), 'two wall char layout on');
+assert.ok(personWall.classList.contains('bgm-idx-person-on'), 'two wall person layout on');
+assert.ok(personWall.querySelector('.bgm-idx-person-list'), 'two wall person list wrapped');
+assert.ok(typeof domTwoWall.window.__BGM_IDX_READER_DESTROY__ === 'function', 'two wall destroy available');
+domTwoWall.window.__BGM_IDX_READER_DESTROY__();
 
 console.log('all tests passed');

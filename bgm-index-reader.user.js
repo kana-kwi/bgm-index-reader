@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.98
+// @version      0.1.99
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -91,6 +91,7 @@
     showStaff: false,
     state: 'all',
     score: 'all',
+    type: 'all',
     q: ''
   };
   var CSS = `
@@ -189,8 +190,9 @@ html.bgm-idx-ready[data-theme="dark"] {
   }
 }
 .bgm-idx-toolbar .bgm-idx-search {
-  flex: 1 1 160px;
-  min-width: 130px;
+  flex: 0 1 180px;
+  min-width: 120px;
+  max-width: 200px;
   display: flex;
 }
 .bgm-idx-toolbar .bgm-idx-search input {
@@ -1296,6 +1298,11 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   transform: none;
   pointer-events: auto;
 }
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-info="always"] > div[id^="item_character"] .bgm-idx-crt-acts {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
 .bgm-idx-crt-act {
   display: inline-flex;
   align-items: center;
@@ -1498,12 +1505,24 @@ html.bgm-idx-dragging * {
 }
 .browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-alias {
   display: inline-block;
+  max-width: 100%;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   background: rgba(240, 145, 153, .92);
   color: #fff;
   padding: 1px 6px;
   border-radius: 4px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   font-size: 12px;
+}
+.browserCrtList.bgm-idx-crt-on:not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name h3 a.l {
+  display: block !important;
+  max-width: 100%;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  -webkit-line-clamp: 1 !important;
 }
 .bgm-idx-crt-extra {
   display: none;
@@ -1528,7 +1547,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
   display: grid !important;
   grid-template-columns: 96px minmax(0, 1fr) !important;
-  height: 124px !important;
+  height: auto !important;
+  min-height: 124px !important;
   border: 1px solid var(--idx-border) !important;
   border-radius: 10px !important;
   background: var(--idx-surface-1) !important;
@@ -1538,12 +1558,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
   grid-column: 1 !important;
   grid-row: 1 !important;
   width: 96px !important;
-  height: 124px !important;
+  height: 100% !important;
+  min-height: 124px;
+  align-self: stretch;
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > a.avatar img {
   width: 100% !important;
   height: 100% !important;
-  object-fit: contain !important;
+  object-fit: cover !important;
   border-radius: 0 !important;
   background: var(--idx-surface-2) !important;
 }
@@ -1584,17 +1606,28 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] .bgm-idx-crt-extra {
   display: block;
 }
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name .text,
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name .comment-box {
+  display: block !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+  color: var(--idx-text-2) !important;
+  -webkit-line-clamp: unset !important;
+  overflow: visible !important;
+}
 @media (max-width: 720px) {
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
     grid-template-columns: 86px minmax(0, 1fr) !important;
-    height: 110px !important;
+    height: auto !important;
+    min-height: 110px !important;
   }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > a.avatar {
     width: 86px !important;
-    height: 110px !important;
+    height: 100% !important;
+    min-height: 110px;
   }
 }
 #browserItemList.bgm-idx-on > li.bgm-idx-type-sep {
@@ -1890,10 +1923,19 @@ body.bgm-idx-folder-drag-active * {
   flex-wrap: wrap;
 }
 .bgm-idx-ui-actions-more {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  display: contents;
+}
+#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item a,
+#browserItemList.bgm-idx-on.bgm-idx-sorting > li.item img,
+.bgm-idx-person-list > div[id^="item_person"] a,
+.bgm-idx-person-list > div[id^="item_person"] img {
+  -webkit-touch-callout: none;
 }
 #bgm-idx-ui-section {
   margin: 0 0 8px;
@@ -2291,7 +2333,19 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   display: none !important;
 }
 .bgm-idx-person-list > div[id^="item_person"].is-dragging {
-  display: none !important;
+  position: relative !important;
+  z-index: 60 !important;
+  pointer-events: none !important;
+  opacity: .96;
+  box-shadow: var(--idx-shadow-2);
+  background: var(--idx-surface-1) !important;
+  border-radius: 8px;
+}
+.browserCrtList.bgm-idx-person-on.bgm-idx-prsn-drag-on {
+  overflow: visible !important;
+}
+.bgm-idx-person-list > div[id^="item_person"] .rr a {
+  margin-right: 8px;
 }
 .bgm-idx-person-ghost {
   display: flex !important;
@@ -2956,6 +3010,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     s.showStaff = !!s.showStaff;
     if (s.state !== 'all' && s.state !== 'doing' && s.state !== 'wish' && s.state !== 'done' && s.state !== 'onhold' && s.state !== 'dropped' && s.state !== 'none') s.state = DEFAULTS.state;
     if (s.score !== 'all' && s.score !== '6' && s.score !== '7' && s.score !== '8' && s.score !== '9' && s.score !== 'none') s.score = DEFAULTS.score;
+    if (s.type !== 'all' && s.type !== 'anime' && s.type !== 'book' && s.type !== 'music' && s.type !== 'game' && s.type !== 'real' && s.type !== 'character' && s.type !== 'person') s.type = DEFAULTS.type;
     s.q = s.q == null ? '' : String(s.q);
     return s;
   }
@@ -4066,6 +4121,12 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         if (!score || score < parseFloat(state.score)) return false;
       }
     }
+    var type = state.type || 'all';
+    if (type === 'character' || type === 'person') return false;
+    if (type !== 'all') {
+      var typeMap = { anime: '1', book: '2', music: '3', game: '4', real: '6' };
+      if (li.dataset.bgmType !== typeMap[type]) return false;
+    }
     return true;
   }
 
@@ -4361,6 +4422,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     if (gridInfo) gridInfo.value = state.gridInfo;
     if (st) st.value = state.state;
     if (sc) sc.value = state.score;
+    var typeSel = $('#bgm-idx-type', toolbar);
+    if (typeSel) typeSel.value = state.type;
     if (staff) {
       staff.hidden = state.view === 'grid';
       staff.setAttribute('aria-pressed', state.showStaff ? 'true' : 'false');
@@ -4498,6 +4561,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     subjectSortPick = true;
     subjectSortPicked = [];
     subjectSortOriginal = getItems().slice();
+    if (list) list.classList.add('bgm-idx-sorting');
     updateSubjectSortUI();
   }
 
@@ -4505,6 +4569,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     subjectSortPick = false;
     subjectSortPicked = [];
     subjectSortOriginal = [];
+    if (list) list.classList.remove('bgm-idx-sorting');
     subjectSortCleanup();
     updateSubjectSortUI();
   }
@@ -4759,6 +4824,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           } else {
             targetParent.insertBefore(state.item, target.item);
           }
+          applyState();
           saveSubjectOrder(getItems(), original);
         }
       }, { signal: ac.signal });
@@ -4769,6 +4835,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         if (!state || !state.active) return;
         removeSubjectDragFrame();
         clearTouchDrag(state);
+      }, { signal: ac.signal });
+
+      list.addEventListener('contextmenu', function (e) {
+        if (touchDrag && touchDrag.active) e.preventDefault();
       }, { signal: ac.signal });
 
       list.addEventListener('click', function (e) {
@@ -4866,8 +4936,31 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         dragLi = null;
         dragDropTarget = null;
         dragOriginal = null;
+        applyState();
         saveSubjectOrder(ordered, original);
       }, { signal: ac.signal });
+    });
+  }
+
+  function applyTypeWalls() {
+    var type = state.type || 'all';
+    var isWall = type === 'character' || type === 'person';
+    var itemList = $('#browserItemList');
+    if (itemList) itemList.hidden = isWall;
+    var charView = $('#bgm-idx-crt-view');
+    var charTb = charView ? charView.closest('.bgm-idx-toolbar') : null;
+    var personTb = $('#bgm-idx-person-toolbar');
+    if (charTb) charTb.hidden = type === 'person' || (type !== 'all' && type !== 'character');
+    if (personTb) personTb.hidden = type === 'character' || (type !== 'all' && type !== 'person');
+    $$('.browserCrtList').forEach(function (crt) {
+      var hasChar = !!crt.querySelector('div[id^="item_character"]');
+      var hasPerson = !!crt.querySelector('div[id^="item_person"]');
+      if (type === 'all') crt.hidden = false;
+      else if (type === 'character') crt.hidden = !hasChar;
+      else if (type === 'person') crt.hidden = !hasPerson;
+      else crt.hidden = true;
+      $$('div[id^="item_character"]', crt).forEach(function (el) { el.hidden = type === 'person'; });
+      $$('div[id^="item_person"]', crt).forEach(function (el) { el.hidden = type === 'character'; });
     });
   }
 
@@ -4950,6 +5043,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       var collectionSizeControl = $('#bgm-idx-size', toolbar);
       if (collectionSizeControl) collectionSizeControl.value = String(collectionPageSize);
     }
+    applyTypeWalls();
     saveState();
     syncURL();
     if (!isCollectionPage) queueMissingRatings(all);
@@ -5129,13 +5223,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="0">全部</option>
           </select>
         </label>
+        <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
         <button type="button" id="bgm-idx-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
         <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
         <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
 
       </div>
       <div class="bgm-idx-row bgm-idx-row-sub">
-        <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
         <label class="bgm-idx-field">
           <span>状态</span>
           <select id="bgm-idx-state" aria-label="收藏状态">
@@ -5146,6 +5240,19 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="onhold">搁置</option>
             <option value="dropped">抛弃</option>
             <option value="none">未收藏</option>
+          </select>
+        </label>
+        <label class="bgm-idx-field">
+          <span>类型</span>
+          <select id="bgm-idx-type" aria-label="条目类型">
+            <option value="all">全部</option>
+            <option value="anime">动画</option>
+            <option value="book">书籍</option>
+            <option value="music">音乐</option>
+            <option value="game">游戏</option>
+            <option value="real">三次元</option>
+            <option value="character">角色</option>
+            <option value="person">人物</option>
           </select>
         </label>
         <label class="bgm-idx-field">
@@ -5398,6 +5505,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         applyWithFlip(true);
       } else if (id === 'bgm-idx-score') {
         state.score = e.target.value;
+        page = 1;
+        applyWithFlip(true);
+      } else if (id === 'bgm-idx-type') {
+        state.type = e.target.value;
         page = 1;
         applyWithFlip(true);
       }
@@ -5984,8 +6095,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     function syncCrtViewControls() {
       var listView = crt.dataset.bgmCrtView === 'list';
       if (sizeWrap) sizeWrap.style.display = listView ? 'none' : '';
-      var infoWrap = infoSel ? infoSel.closest('.bgm-idx-field') : null;
-      if (infoWrap) infoWrap.style.display = listView ? 'none' : '';
+
     }
     var crtViewSel = $('#bgm-idx-crt-view', crtToolbar);
     if (crtViewSel) crtViewSel.value = crt.dataset.bgmCrtView === 'list' ? 'list' : 'grid';
@@ -7461,13 +7571,13 @@ activeFolder = null;
         }, { signal: ac.signal });
         var pickLoose = makeBtn('多选');
         pickLoose.disabled = !visible.length;
+        pickLoose.style.marginLeft = 'auto';
         pickLoose.addEventListener('click', enterMulti, { signal: ac.signal });
         var sortLoose = makeBtn('批量排序');
         sortLoose.disabled = !visible.length;
         sortLoose.addEventListener('click', enterSortPick, { signal: ac.signal });
         var more = document.createElement('span');
         more.className = 'bgm-idx-ui-actions-more';
-        more.appendChild(toggleAll);
         more.appendChild(sortLoose);
         more.appendChild(pickLoose);
         var moreBtn = makeBtn('功能');
@@ -7478,8 +7588,9 @@ activeFolder = null;
           moreBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
         }, { signal: ac.signal });
         actions.appendChild(create);
-        actions.appendChild(moreBtn);
+        actions.appendChild(toggleAll);
         actions.appendChild(more);
+        actions.appendChild(moreBtn);
       }
       row.appendChild(title);
       row.appendChild(actions);
@@ -9432,43 +9543,24 @@ function addToIndex(indexId) {
         personScrollLock = null;
       }
       if (!state) return;
-      if (state.ghost && state.ghost.parentNode) state.ghost.parentNode.removeChild(state.ghost);
-      state.ghost = null;
-      if (state.placeholder && state.placeholder.parentNode) state.placeholder.remove();
-      state.placeholder = null;
       if (state.item) {
         state.item.classList.remove('is-dragging');
+        state.item.style.removeProperty('transform');
         state.item.style.removeProperty('display');
+        state.item.style.removeProperty('position');
+        state.item.style.removeProperty('z-index');
       }
+      crt.classList.remove('bgm-idx-prsn-drag-on');
       personDrag = null;
     }
-    function beginPersonDrag(state) {
+function beginPersonDrag(state) {
       state.active = true;
       state.original = personListItems();
       var rect = state.item.getBoundingClientRect();
       state.offsetX = state.x - rect.left;
       state.offsetY = state.y - rect.top;
-      var ph = document.createElement('div');
-      ph.className = 'bgm-idx-crt-placeholder';
-      ph.style.width = rect.width + 'px';
-      ph.style.height = rect.height + 'px';
-      state.item.parentNode.insertBefore(ph, state.item);
-      state.placeholder = ph;
-      var ghost = state.item.cloneNode(true);
-      ghost.removeAttribute('id');
-      ghost.classList.add('bgm-idx-subj-ghost', 'bgm-idx-person-ghost');
-      if (crt.dataset.bgmPrsnView === 'cover') ghost.classList.add('is-cover');
-      ghost.classList.remove('is-dragging');
-      ghost.querySelectorAll('.bgm-idx-person-alias, .prsn_info, .comment-box, .rr, .bgm-idx-rel-star, .bgm-idx-prsn-star').forEach(function (el) { el.remove(); });
-      ghost.querySelectorAll('img').forEach(function (img) { img.draggable = false; });
-      ghost.style.width = rect.width + 'px';
-      ghost.style.height = rect.height + 'px';
-      ghost.style.left = rect.left + 'px';
-      ghost.style.top = rect.top + 'px';
-      document.body.appendChild(ghost);
-      state.ghost = ghost;
       state.item.classList.add('is-dragging');
-      state.item.style.setProperty('display', 'none', 'important');
+      crt.classList.add('bgm-idx-prsn-drag-on');
       document.documentElement.classList.add('bgm-idx-dragging');
       try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
       if (state.pointerType !== 'mouse' && !personScrollLock) {
@@ -9476,6 +9568,7 @@ function addToIndex(indexId) {
         document.addEventListener('touchmove', personScrollLock, { passive: false });
       }
     }
+
     function onPersonPointerDown(e) {
       var item = closest(e.target, 'div[id^="item_person"]');
       if (!item || !crt.contains(item)) return;
@@ -9505,11 +9598,8 @@ function addToIndex(indexId) {
         beginPersonDrag(state);
       }
       if (e.cancelable) e.preventDefault();
-      if (state.ghost) {
-        state.ghost.style.left = (e.clientX - state.offsetX) + 'px';
-        state.ghost.style.top = (e.clientY - state.offsetY) + 'px';
-      }
-      var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
+      state.item.style.transform = 'translate(' + (e.clientX - state.x) + 'px,' + (e.clientY - state.y) + 'px)';
+      var ghostRect = state.item.getBoundingClientRect();
       var target = findBestDropTarget(ghostRect, personListItems(), state.item);
       if (!target) {
         state.target = null;
@@ -9605,6 +9695,9 @@ function addToIndex(indexId) {
     window.addEventListener('blur', function () {
       if (personDrag) onPersonPointerCancel();
     }, { signal: personAc.signal });
+    crt.addEventListener('contextmenu', function (e) {
+      if (personDrag && personDrag.active) e.preventDefault();
+    }, { signal: personAc.signal });
     crt.addEventListener('click', function (e) {
       if (Date.now() < personSuppressClickUntil) {
         e.preventDefault();
@@ -9674,32 +9767,49 @@ function addToIndex(indexId) {
     delete window.__BGM_IDX_READER_DESTROY__;
   }
 
+  function bootRelationWalls() {
+    var crts = $$('.browserCrtList');
+    if (!crts.length) return false;
+    var charStarted = false;
+    var personStarted = false;
+    crts.forEach(function (crtSection) {
+      var hasChar = !!crtSection.querySelector('div[id^="item_character"]');
+      var hasPerson = !!crtSection.querySelector('div[id^="item_person"]');
+      if (hasChar && !charStarted) {
+        bootCharacters(crtSection, true);
+        charStarted = true;
+      }
+      if (hasPerson && !personStarted) {
+        if (markPersonLists(crtSection)) {
+          bootPersonDirectory(crtSection);
+          personStarted = true;
+        }
+      }
+    });
+    if (!personStarted) markPersonLists();
+    return charStarted || personStarted;
+  }
+
   function boot() {
     if (booted) return;
     list = $(SEL.list);
     if (!list) {
       var crtList = $('.browserCrtList');
       if (crtList) {
-        var crtCat = '';
-        try { crtCat = new URLSearchParams(location.search).get('cat') || ''; } catch (e) {}
-        var hasCharacter = !!crtList.querySelector('div[id^="item_character"]');
-        var hasPerson = !!crtList.querySelector('div[id^="item_person"]');
-        var crtIsPerson = crtCat === 'person' || (!hasCharacter && hasPerson);
-        if (crtIsPerson && markPersonLists(crtList)) {
-          document.documentElement.classList.add('bgm-idx-ready');
-          injectStyle();
-          bootPersonDirectory(crtList);
-          return;
+        document.documentElement.classList.add('bgm-idx-ready');
+        injectStyle();
+        bootRelationWalls();
+        if (!window.__BGM_IDX_READER_DESTROY__) {
+          window.__BGM_IDX_READER_DESTROY__ = function () {
+            if (charBooted) destroyCharacters();
+            if (personBooted) destroyPersonDirectory();
+            var style = document.getElementById('bgm-idx-style');
+            if (style) style.remove();
+            document.documentElement.classList.remove('bgm-idx-ready');
+            delete window.__BGM_IDX_READER__;
+            delete window.__BGM_IDX_READER_DESTROY__;
+          };
         }
-        if (hasPerson) {
-          markPersonLists(crtList);
-          document.documentElement.classList.add('bgm-idx-ready');
-          injectStyle();
-          bootCharacters(crtList);
-          bootPersonDirectory(crtList);
-          return;
-        }
-        bootCharacters(crtList);
         return;
       }
       if (markPersonLists()) {
@@ -10058,23 +10168,9 @@ function addToIndex(indexId) {
         updateLayoutVars();
       });
     }
-    var crtSection = $('.browserCrtList');
-    if (crtSection) {
-      var mixedCat = '';
-      try { mixedCat = new URLSearchParams(location.search).get('cat') || ''; } catch (e) {}
-      var sectionHasChar = !!crtSection.querySelector('div[id^="item_character"]');
-      var sectionHasPerson = !!crtSection.querySelector('div[id^="item_person"]');
-      if (mixedCat === 'person' && markPersonLists(crtSection)) {
-        bootPersonDirectory(crtSection);
-      } else if (sectionHasPerson && !sectionHasChar) {
-        if (markPersonLists(crtSection)) bootPersonDirectory(crtSection);
-      } else if (sectionHasPerson) {
-        markPersonLists(crtSection);
-        bootCharacters(crtSection, true);
-        bootPersonDirectory(crtSection);
-      } else {
-        bootCharacters(crtSection, true);
-      }
+    if ($$('.browserCrtList').length) {
+      document.documentElement.classList.add('bgm-idx-ready');
+      bootRelationWalls();
     }
     markPersonLists();
 if (isCollectionPage) {
