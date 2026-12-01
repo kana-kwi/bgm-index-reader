@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.97
+// @version      0.1.98
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1200,6 +1200,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   display: block !important;
   width: 100% !important;
   height: auto !important;
+  float: none !important;
   max-width: 100% !important;
   aspect-ratio: 3 / 4;
   object-fit: contain !important;
@@ -1258,6 +1259,9 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   pointer-events: none !important;
   cursor: default !important;
 }
+.browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name * {
+  pointer-events: none !important;
+}
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name h3 a.l,
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-extra,
 .browserCrtList.bgm-idx-crt-on > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-alias {
@@ -1276,6 +1280,8 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   top: 3px;
   left: 3px;
   right: 3px;
+  bottom: auto !important;
+  height: auto !important;
   z-index: 4;
   display: flex;
   justify-content: space-between;
@@ -1579,6 +1585,9 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
   display: block;
 }
 @media (max-width: 720px) {
+  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
     grid-template-columns: 86px minmax(0, 1fr) !important;
     height: 110px !important;
@@ -2068,6 +2077,9 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
 }
 .bgm-idx-person-list > div[id^="item_person"] {
   display: grid !important;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   grid-template-columns: var(--idx-prsn-cover, 64px) minmax(0, 1fr) !important;
   grid-template-rows: auto auto auto !important;
   align-content: start !important;
@@ -2313,9 +2325,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   margin: 0 !important;
   font-size: 15px !important;
   line-height: 1.35 !important;
-  white-space: nowrap !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal !important;
   overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  text-overflow: clip !important;
+  max-width: 100%;
 }
 .bgm-idx-person-ghost .prsn_info {
   display: block !important;
@@ -2476,6 +2492,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory) {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 6px !important;
+  }
+  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"]:not(.bgm-idx-crt-directory) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
   }
 }
 .bgm-idx-rel-star {
@@ -4674,13 +4694,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
     }
 
-    if (touchSort) {
+    if (window.PointerEvent) {
 
       list.addEventListener('pointerdown', function (e) {
         if (!subjectSortPick || e.pointerType === 'mouse') return;
         if (closest(e.target, '.bgm-idx-subj-pick')) return;
         var item = closest(e.target, 'li.item');
-        if (!item || item.parentNode !== list || item.classList.contains('bgm-idx-group')) return;
+        if (!item || !list.contains(item) || item.classList.contains('bgm-idx-group')) return;
         cancelTouchPending();
         var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: 0, active: false, target: null, ghost: null, placeholder: null };
         state.timer = setTimeout(function () {
@@ -4695,7 +4715,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         var state = touchDrag;
         if (!state) return;
         if (!state.active) {
-          if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 8) cancelTouchPending();
+          if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) > 16) cancelTouchPending();
           return;
         }
         if (e.cancelable) e.preventDefault();
@@ -4730,13 +4750,14 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         var target = state.target;
         removeSubjectDragFrame();
         clearTouchDrag(state);
-        if (target && target.item && target.item !== state.item && target.item.parentNode === list) {
-          if (target.mode === 'swap') {
+        if (target && target.item && target.item !== state.item && list.contains(target.item)) {
+          var targetParent = target.item.parentNode;
+          if (target.mode === 'swap' && state.item.parentNode === targetParent) {
             swapNodes(state.item, target.item);
-          } else if (target.mode === 'before') {
-            list.insertBefore(state.item, target.item);
+          } else if (target.mode === 'after') {
+            targetParent.insertBefore(state.item, target.item.nextSibling);
           } else {
-            list.insertBefore(state.item, target.item.nextSibling);
+            targetParent.insertBefore(state.item, target.item);
           }
           saveSubjectOrder(getItems(), original);
         }
@@ -4760,7 +4781,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 
     getItems().forEach(function (li) {
       li.draggable = !touchSort;
-      $$('a', li).forEach(function (a) { a.draggable = false; });
+      $$('a, img', li).forEach(function (el) { el.draggable = false; });
       li.addEventListener('dragstart', function (e) {
         if (subjectSortPick) {
           e.preventDefault();
@@ -9473,11 +9494,12 @@ function addToIndex(indexId) {
       var state = personDrag;
       if (!state) return;
       if (!state.active) {
-        if (Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y) <= 8) return;
+        var dist = Math.abs(e.clientX - state.x) + Math.abs(e.clientY - state.y);
         if (state.pointerType !== 'mouse') {
-          cancelPersonDrag();
+          if (dist > 24) cancelPersonDrag();
           return;
         }
+        if (dist <= 8) return;
         if (state.timer) clearTimeout(state.timer);
         state.timer = 0;
         beginPersonDrag(state);
@@ -9660,10 +9682,20 @@ function addToIndex(indexId) {
       if (crtList) {
         var crtCat = '';
         try { crtCat = new URLSearchParams(location.search).get('cat') || ''; } catch (e) {}
-        var crtIsPerson = crtCat === 'person' || (!crtList.querySelector('div[id^="item_character"]') && !!crtList.querySelector('div[id^="item_person"]'));
+        var hasCharacter = !!crtList.querySelector('div[id^="item_character"]');
+        var hasPerson = !!crtList.querySelector('div[id^="item_person"]');
+        var crtIsPerson = crtCat === 'person' || (!hasCharacter && hasPerson);
         if (crtIsPerson && markPersonLists(crtList)) {
           document.documentElement.classList.add('bgm-idx-ready');
           injectStyle();
+          bootPersonDirectory(crtList);
+          return;
+        }
+        if (hasPerson) {
+          markPersonLists(crtList);
+          document.documentElement.classList.add('bgm-idx-ready');
+          injectStyle();
+          bootCharacters(crtList);
           bootPersonDirectory(crtList);
           return;
         }
@@ -10030,7 +10062,15 @@ function addToIndex(indexId) {
     if (crtSection) {
       var mixedCat = '';
       try { mixedCat = new URLSearchParams(location.search).get('cat') || ''; } catch (e) {}
+      var sectionHasChar = !!crtSection.querySelector('div[id^="item_character"]');
+      var sectionHasPerson = !!crtSection.querySelector('div[id^="item_person"]');
       if (mixedCat === 'person' && markPersonLists(crtSection)) {
+        bootPersonDirectory(crtSection);
+      } else if (sectionHasPerson && !sectionHasChar) {
+        if (markPersonLists(crtSection)) bootPersonDirectory(crtSection);
+      } else if (sectionHasPerson) {
+        markPersonLists(crtSection);
+        bootCharacters(crtSection, true);
         bootPersonDirectory(crtSection);
       } else {
         bootCharacters(crtSection, true);

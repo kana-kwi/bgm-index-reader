@@ -1087,4 +1087,51 @@ const migrated = JSON.parse(domStale.window.__cloud['bgm-index-reader:user-index
 assert.ok(migrated && migrated.savedAt > 1, 'fresh local data migrated to cloud');
 domStale.window.__BGM_IDX_READER_DESTROY__();
 
+const mixedWallHtml = '<!DOCTYPE html><html><body><div id="columnSubjectBrowserA"><div class="grp_box clearit"><a href="/user/kanakwi" class="avatar"><img src="x"></a></div><div class="browserCrtList">'
+  + '<div id="item_character100857" class="light_even clearit"><a href="/character/100857" class="avatar"><img src="x"></a><div><h3><a href="/character/100857" class="l">角色名</a></h3></div></div>'
+  + '<div id="item_person1" class="light_even clearit"><a href="/person/1" class="avatar"><img src="x"></a><div><h3><a href="/person/1" class="l">人物名</a></h3></div></div>'
+  + '</div></div></body></html>';
+const domMixedWall = createDomFrom(mixedWallHtml, 'https://bgm.tv/index/999', null, null, 'kanakwi');
+await new Promise((resolve) => setTimeout(resolve, 400));
+const mixedWallDoc = domMixedWall.window.document;
+const mixedWallCrt = mixedWallDoc.querySelector('.browserCrtList');
+assert.ok(mixedWallDoc.getElementById('bgm-idx-toolbar'), 'mixed wall character toolbar');
+assert.ok(mixedWallDoc.getElementById('bgm-idx-person-toolbar'), 'mixed wall person toolbar');
+assert.ok(mixedWallCrt.classList.contains('bgm-idx-crt-on'), 'mixed wall character layout on');
+assert.ok(mixedWallCrt.classList.contains('bgm-idx-person-on'), 'mixed wall person layout on');
+assert.ok(mixedWallDoc.querySelector('.bgm-idx-person-list'), 'mixed wall person list wrapped');
+const mixedPersonView = mixedWallDoc.getElementById('bgm-idx-prsn-view');
+assert.ok(mixedPersonView, 'mixed wall person view control');
+change(domMixedWall.window, mixedPersonView, 'cover');
+assert.equal(mixedWallCrt.dataset.bgmPrsnView, 'cover', 'mixed wall person cover switch');
+domMixedWall.window.__BGM_IDX_READER_DESTROY__();
+
+const mobileSortFixture = fixture
+  .replace('</body>', '<form id="ModifyRelatedForm" action="/index/103991/modify_related"></form><script>window.PointerEvent = window.MouseEvent;</script></body>');
+const domSortTouch = createDomFrom(mobileSortFixture, 'https://bgm.tv/index/103991', null, null, 'kanakwi', false, null, true);
+await new Promise((resolve) => setTimeout(resolve, 400));
+const sortTouchDoc = domSortTouch.window.document;
+const sortTouchBtn = sortTouchDoc.getElementById('bgm-idx-subject-sort');
+assert.ok(sortTouchBtn && !sortTouchBtn.hidden, 'mobile batch sort button visible');
+sortTouchBtn.click();
+assert.ok(!sortTouchDoc.getElementById('bgm-idx-subject-sortbar').hidden, 'mobile batch sort bar opens');
+const sortFirstLi = sortTouchDoc.querySelector('#browserItemList > li.item');
+function fireSortPointer(type, x, y, target) {
+  const e = new domSortTouch.window.Event(type, { bubbles: true, cancelable: true });
+  e.clientX = x;
+  e.clientY = y;
+  e.pointerId = 1;
+  e.pointerType = 'touch';
+  e.button = 0;
+  (target || sortTouchDoc).dispatchEvent(e);
+}
+fireSortPointer('pointerdown', 10, 10, sortFirstLi);
+await new Promise((resolve) => setTimeout(resolve, 450));
+assert.ok(sortTouchDoc.querySelector('.bgm-idx-subj-ghost'), 'long press starts touch sort drag');
+fireSortPointer('pointermove', 10, 200);
+assert.equal(sortTouchDoc.querySelectorAll('.bgm-idx-subj-ghost').length, 1, 'touch sort drag keeps one ghost');
+fireSortPointer('pointerup', 10, 200);
+assert.equal(sortTouchDoc.querySelector('.bgm-idx-subj-ghost'), null, 'touch sort ghost removed after drop');
+domSortTouch.window.__BGM_IDX_READER_DESTROY__();
+
 console.log('all tests passed');
