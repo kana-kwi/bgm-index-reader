@@ -348,7 +348,7 @@ const crtOrder = [...crtSub.children].map((el) => {
   const sel = el.querySelector('select');
   return sel ? sel.id : '';
 });
-assert.deepEqual(crtOrder, ['bgm-idx-crt-view', 'bgm-idx-crt-size', 'bgm-idx-crt-info', 'bgm-idx-crt-batch-erase'], 'character control order view-size-info-erase');
+assert.deepEqual(crtOrder, ['bgm-idx-crt-view', 'bgm-idx-crt-info', 'bgm-idx-crt-size', 'bgm-idx-crt-batch-erase'], 'character control order view-info-size-erase');
 const crtInfoWrap = charDoc.getElementById('bgm-idx-crt-info').closest('.bgm-idx-field');
 assert.equal(crtSize.closest('.bgm-idx-field').style.display, 'none', 'character size hidden in list view');
 assert.equal(crtInfoWrap.style.display, '', 'character info shown in list view');

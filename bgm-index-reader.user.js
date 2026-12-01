@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.1.99
+// @version      0.2.0
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -190,10 +190,20 @@ html.bgm-idx-ready[data-theme="dark"] {
   }
 }
 .bgm-idx-toolbar .bgm-idx-search {
-  flex: 0 1 180px;
+  flex: 1 1 160px;
   min-width: 120px;
-  max-width: 200px;
   display: flex;
+}
+#bgm-idx-toolbar[data-bgm-toolbar="subject"] .bgm-idx-search {
+  flex: 0 1 180px;
+  max-width: 200px;
+}
+.bgm-idx-toolbar-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .bgm-idx-toolbar .bgm-idx-search input {
   width: 100%;
@@ -239,14 +249,10 @@ html.bgm-idx-ready[data-theme="dark"] {
   height: 26px;
   width: 72px;
   max-width: 72px;
-  box-sizing: border-box;
-  padding: 0 4px;
-  border: 1px solid var(--idx-border);
-  border-radius: var(--idx-radius-sm);
-  background: var(--idx-surface-1);
-  color: var(--idx-text-1);
-  font: inherit;
-  font-size: 11px;
+}
+#bgm-idx-crt-size {
+  width: 56px;
+  max-width: 56px;
 }
 .bgm-idx-toolbar select:focus-visible {
   outline: none;
@@ -752,9 +758,9 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
     gap: 4px;
   }
   .bgm-idx-toolbar .bgm-idx-stats {
-    width: 100%;
-    margin-left: 0;
-    white-space: normal;
+    width: auto;
+    margin-left: auto;
+    white-space: nowrap;
   }
   html.bgm-idx-ready {
     --idx-cover: 48px;
@@ -1957,6 +1963,21 @@ body.bgm-idx-folder-drag-active * {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .bgm-idx-ui-section-row {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .bgm-idx-ui-section-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bgm-idx-ui-section-actions {
+    margin-left: auto;
+    justify-content: flex-end;
+  }
 }
 .bgm-idx-ui-section-desc {
   padding: 6px 0 0;
@@ -4717,6 +4738,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     var touchSort = false;
     try { touchSort = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) {}
     var touchDrag = null;
+    var touchScrollLock = null;
     var suppressTouchClick = 0;
 
     function cancelTouchPending() {
@@ -4727,6 +4749,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 
     function clearTouchDrag(state) {
       document.documentElement.classList.remove('bgm-idx-dragging');
+      if (touchScrollLock) {
+        document.removeEventListener('touchmove', touchScrollLock);
+        touchScrollLock = null;
+      }
       if (!state) return;
       if (state.ghost && state.ghost.parentNode) state.ghost.parentNode.removeChild(state.ghost);
       state.ghost = null;
@@ -4757,17 +4783,22 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       state.item.classList.add('is-subj-dragging');
       document.documentElement.classList.add('bgm-idx-dragging');
       try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
+      if (state.pointerType !== 'mouse' && !touchScrollLock) {
+        touchScrollLock = function (ev) { if (ev.cancelable) ev.preventDefault(); };
+        document.addEventListener('touchmove', touchScrollLock, { passive: false });
+      }
     }
 
     if (window.PointerEvent) {
 
       list.addEventListener('pointerdown', function (e) {
-        if (!subjectSortPick || e.pointerType === 'mouse') return;
+        if (e.pointerType === 'mouse') return;
+        if (!subjectSortPick && !subjectSortAllowed()) return;
         if (closest(e.target, '.bgm-idx-subj-pick')) return;
         var item = closest(e.target, 'li.item');
         if (!item || !list.contains(item) || item.classList.contains('bgm-idx-group')) return;
         cancelTouchPending();
-        var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: 0, active: false, target: null, ghost: null, placeholder: null };
+        var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, timer: 0, active: false, target: null, ghost: null, placeholder: null };
         state.timer = setTimeout(function () {
           if (touchDrag !== state) return;
           state.timer = 0;
@@ -4964,6 +4995,23 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
     });
   }
 
+  function syncTypeFilterVisibility() {
+    var typeSel = $('#bgm-idx-type', toolbar);
+    if (!typeSel) return;
+    var wrap = typeSel.closest('.bgm-idx-field');
+    if (!wrap) return;
+    var hide = isCollectionPage;
+    if (!hide) {
+      var seg = document.querySelector('.segment-container .focus') || document.querySelector('#browserTypeSelector .focus');
+      var txt = seg ? text(seg).trim() : '';
+      if (!txt && seg && seg.tagName === 'SELECT' && seg.selectedIndex >= 0) {
+        txt = text(seg.options[seg.selectedIndex]).trim();
+      }
+      if (txt && !/^全部/.test(txt)) hide = true;
+    }
+    wrap.hidden = hide;
+  }
+
   function applyState() {
     componentMutation = true;
     list.setAttribute('data-bgm-view', state.view);
@@ -5044,6 +5092,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       if (collectionSizeControl) collectionSizeControl.value = String(collectionPageSize);
     }
     applyTypeWalls();
+    syncTypeFilterVisibility();
     saveState();
     syncURL();
     if (!isCollectionPage) queueMissingRatings(all);
@@ -5186,9 +5235,10 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   }
 
   function buildToolbar() {
-    toolbar = document.createElement('div');
+toolbar = document.createElement('div');
     toolbar.id = 'bgm-idx-toolbar';
     toolbar.className = 'bgm-idx-toolbar';
+    toolbar.dataset.bgmToolbar = 'subject';
     toolbar.setAttribute('role', 'region');
     toolbar.setAttribute('aria-label', '目录阅读工具');
     toolbar.innerHTML = `
@@ -5223,10 +5273,12 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             <option value="0">全部</option>
           </select>
         </label>
-        <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
-        <button type="button" id="bgm-idx-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
-        <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
-        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        <span class="bgm-idx-toolbar-buttons">
+          <button type="button" id="bgm-idx-staff" class="bgm-idx-btn" aria-pressed="false">制作信息</button>
+          <button type="button" id="bgm-idx-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+          <button type="button" id="bgm-idx-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
+          <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        </span>
 
       </div>
       <div class="bgm-idx-row bgm-idx-row-sub">
@@ -6065,6 +6117,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
             </select>
           </label>
           <label class="bgm-idx-field">
+            <span>信息</span>
+            <select id="bgm-idx-crt-info" aria-label="角色信息显示">
+              <option value="hover">悬停显示</option>
+              <option value="always">常显</option>
+            </select>
+          </label>
+          <label class="bgm-idx-field">
             <span>大小</span>
             <select id="bgm-idx-crt-size" aria-label="角色立绘大小">
               <option value="small">小</option>
@@ -6072,18 +6131,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
               <option value="large">大</option>
             </select>
           </label>
-          <label class="bgm-idx-field">
-            <span>信息</span>
-            <select id="bgm-idx-crt-info" aria-label="角色信息显示">
-              <option value="hover">悬停显示</option>
-              <option value="always">常显</option>
-            </select>
-          </label>
           <button type="button" id="bgm-idx-crt-batch-erase" class="bgm-idx-btn" hidden>批量删除</button>
         </div>
-        <button type="button" id="bgm-idx-crt-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
-        <button type="button" id="bgm-idx-crt-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
-        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        <span class="bgm-idx-toolbar-buttons">
+          <button type="button" id="bgm-idx-crt-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+          <button type="button" id="bgm-idx-crt-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
+          <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        </span>
         <div id="bgm-idx-crt-stats" class="bgm-idx-stats" aria-live="polite"></div>
       </div>
     `;
@@ -7587,10 +7641,11 @@ activeFolder = null;
           var on = actions.classList.toggle('is-open');
           moreBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
         }, { signal: ac.signal });
+        moreBtn.style.marginLeft = 'auto';
         actions.appendChild(create);
         actions.appendChild(toggleAll);
-        actions.appendChild(more);
         actions.appendChild(moreBtn);
+        actions.appendChild(more);
       }
       row.appendChild(title);
       row.appendChild(actions);
@@ -9696,7 +9751,7 @@ function beginPersonDrag(state) {
       if (personDrag) onPersonPointerCancel();
     }, { signal: personAc.signal });
     crt.addEventListener('contextmenu', function (e) {
-      if (personDrag && personDrag.active) e.preventDefault();
+      if (closest(e.target, 'div[id^="item_person"]')) e.preventDefault();
     }, { signal: personAc.signal });
     crt.addEventListener('click', function (e) {
       if (Date.now() < personSuppressClickUntil) {
