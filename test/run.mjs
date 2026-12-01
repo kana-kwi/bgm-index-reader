@@ -1127,11 +1127,13 @@ function fireSortPointer(type, x, y, target) {
 }
 fireSortPointer('pointerdown', 10, 10, sortFirstLi);
 await new Promise((resolve) => setTimeout(resolve, 450));
-assert.ok(sortTouchDoc.querySelector('.bgm-idx-subj-ghost'), 'long press starts touch sort drag');
+assert.ok(sortFirstLi.classList.contains('is-subj-dragging'), 'long press starts touch sort drag');
 fireSortPointer('pointermove', 10, 200);
-assert.equal(sortTouchDoc.querySelectorAll('.bgm-idx-subj-ghost').length, 1, 'touch sort drag keeps one ghost');
+assert.ok(sortFirstLi.style.transform.indexOf('translate(') === 0, 'touch sort moves original card via transform');
+assert.equal(sortTouchDoc.querySelector('.bgm-idx-subj-ghost'), null, 'touch sort uses no ghost');
 fireSortPointer('pointerup', 10, 200);
-assert.equal(sortTouchDoc.querySelector('.bgm-idx-subj-ghost'), null, 'touch sort ghost removed after drop');
+assert.ok(!sortFirstLi.classList.contains('is-subj-dragging'), 'touch sort drag class removed after drop');
+assert.equal(sortFirstLi.style.transform, '', 'touch sort transform cleared after drop');
 domSortTouch.window.__BGM_IDX_READER_DESTROY__();
 
 const twoWallHtml = '<!DOCTYPE html><html><body><div id="columnSubjectBrowserA"><div class="grp_box clearit"><a href="/user/kanakwi" class="avatar"><img src="x"></a></div>'

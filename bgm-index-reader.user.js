@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.2
+// @version      0.2.3
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -257,6 +257,14 @@ html.bgm-idx-ready[data-theme="dark"] {
   color: var(--idx-text-1);
   font: inherit;
   font-size: 11px;
+}
+#bgm-idx-size {
+  width: 48px;
+  max-width: 48px;
+}
+#bgm-idx-crt-size {
+  width: 56px;
+  max-width: 56px;
 }
 
 .bgm-idx-toolbar select:focus-visible {
@@ -2044,7 +2052,19 @@ body.bgm-idx-folder-drag-active * {
   text-align: center;
 }
 #browserItemList.bgm-idx-on > li.item.is-subj-dragging {
-  opacity: .45;
+  position: relative !important;
+  z-index: 60 !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  box-shadow: var(--idx-shadow-2);
+  background: var(--idx-surface-1) !important;
+  border-radius: 8px;
+}
+#browserItemList.bgm-idx-on > li.item.is-subj-dragging * {
+  pointer-events: none !important;
+}
+#browserItemList.bgm-idx-on.bgm-idx-subj-translate-on {
+  overflow: visible !important;
 }
 .bgm-idx-subj-ghost {
   position: fixed !important;
@@ -2357,6 +2377,11 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] .prsn_info,
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] .comment-box {
   display: none !important;
+}
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] > a.avatar,
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] > a.avatar img,
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] h3 a.l {
+  pointer-events: none !important;
 }
 .bgm-idx-person-list > div[id^="item_person"].is-dragging {
   position: relative !important;
@@ -3166,9 +3191,9 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 
   function stateOfText(t) {
     if (!t) return '';
-    if (/在看|観てる|观看中/.test(t)) return 'doing';
-    if (/看过|観た|看完/.test(t)) return 'done';
-    if (/想看|見たい/.test(t)) return 'wish';
+    if (/在看|在读|在讀|在听|在聽|在玩|観てる|読んでる|聴いてる|プレイ中|观看中/.test(t)) return 'doing';
+    if (/看过|读过|讀過|听过|聽過|玩过|観た|読んだ|聴いた|プレイした|看完|读完|聽完|听完|玩完/.test(t)) return 'done';
+    if (/想看|想读|想讀|想听|想聽|想玩|見たい|読みたい|聴きたい|プレイしたい/.test(t)) return 'wish';
     if (/搁置|保留/.test(t)) return 'onhold';
     if (/抛弃|中止/.test(t)) return 'dropped';
     return '';
@@ -4758,12 +4783,12 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
         document.removeEventListener('touchmove', touchScrollLock);
         touchScrollLock = null;
       }
+      if (list) list.classList.remove('bgm-idx-subj-translate-on');
       if (!state) return;
-      if (state.ghost && state.ghost.parentNode) state.ghost.parentNode.removeChild(state.ghost);
-      state.ghost = null;
-      if (state.item) state.item.classList.remove('is-subj-dragging');
-      if (state.placeholder && state.placeholder.parentNode) state.placeholder.parentNode.removeChild(state.placeholder);
-      state.placeholder = null;
+      if (state.item) {
+        state.item.classList.remove('is-subj-dragging');
+        state.item.style.removeProperty('transform');
+      }
     }
 
     function beginTouchDrag(state) {
@@ -4772,20 +4797,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
       var rect = state.item.getBoundingClientRect();
       state.offsetX = state.x - rect.left;
       state.offsetY = state.y - rect.top;
-      state.placeholder = document.createElement('div');
-      state.placeholder.className = 'bgm-idx-subj-placeholder';
-      state.placeholder.style.width = rect.width + 'px';
-      state.placeholder.style.height = rect.height + 'px';
-      state.item.parentNode.insertBefore(state.placeholder, state.item);
-      state.ghost = state.item.cloneNode(true);
-      state.ghost.classList.add('bgm-idx-subj-ghost');
-      state.ghost.classList.remove('is-subj-dragging');
-      state.ghost.style.width = rect.width + 'px';
-      state.ghost.style.height = rect.height + 'px';
-      state.ghost.style.left = rect.left + 'px';
-      state.ghost.style.top = rect.top + 'px';
-      document.body.appendChild(state.ghost);
       state.item.classList.add('is-subj-dragging');
+      if (list) list.classList.add('bgm-idx-subj-translate-on');
       document.documentElement.classList.add('bgm-idx-dragging');
       try { state.item.setPointerCapture(state.pointerId); } catch (err) {}
       if (state.pointerType !== 'mouse' && !touchScrollLock) {
@@ -4820,11 +4833,8 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
           return;
         }
         if (e.cancelable) e.preventDefault();
-        if (state.ghost) {
-          state.ghost.style.left = (e.clientX - state.offsetX) + 'px';
-          state.ghost.style.top = (e.clientY - state.offsetY) + 'px';
-        }
-        var ghostRect = state.ghost ? state.ghost.getBoundingClientRect() : state.item.getBoundingClientRect();
+        state.item.style.transform = 'translate(' + (e.clientX - state.x) + 'px,' + (e.clientY - state.y) + 'px)';
+        var ghostRect = state.item.getBoundingClientRect();
         var target = findBestDropTarget(ghostRect, getItems(), state.item);
         if (!target) {
           state.target = null;
@@ -7630,13 +7640,14 @@ activeFolder = null;
         }, { signal: ac.signal });
         var pickLoose = makeBtn('多选');
         pickLoose.disabled = !visible.length;
-        pickLoose.style.marginLeft = 'auto';
         pickLoose.addEventListener('click', enterMulti, { signal: ac.signal });
         var sortLoose = makeBtn('批量排序');
         sortLoose.disabled = !visible.length;
         sortLoose.addEventListener('click', enterSortPick, { signal: ac.signal });
         var more = document.createElement('span');
         more.className = 'bgm-idx-ui-actions-more';
+        more.appendChild(create);
+        more.appendChild(toggleAll);
         more.appendChild(sortLoose);
         more.appendChild(pickLoose);
         var moreBtn = makeBtn('功能');
@@ -7647,8 +7658,6 @@ activeFolder = null;
           moreBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
         }, { signal: ac.signal });
         moreBtn.style.marginLeft = 'auto';
-        actions.appendChild(create);
-        actions.appendChild(toggleAll);
         actions.appendChild(moreBtn);
         actions.appendChild(more);
       }
