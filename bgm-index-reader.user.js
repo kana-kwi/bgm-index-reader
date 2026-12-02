@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.12
+// @version      0.2.13
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -6710,7 +6710,7 @@ readCharMeta(id, 'character', function (meta) {
           var at = sortPicked.indexOf(sortId);
           if (at >= 0) sortPicked.splice(at, 1);
           else sortPicked.push(sortId);
-          renderUserIndex();
+          renderUserIndexKeepScroll();
           return;
         }
         if (!multi) return;
@@ -6720,7 +6720,7 @@ readCharMeta(id, 'character', function (meta) {
         var pickId = dirIdOf(li);
         if (selected.has(pickId)) selected.delete(pickId);
         else selected.add(pickId);
-        renderUserIndex();
+        renderUserIndexKeepScroll();
       }, { signal: ac.signal });
     });
 
@@ -7523,7 +7523,7 @@ readCharMeta(id, 'character', function (meta) {
           var id = dirIdOf(li);
           if (box.checked) selected.add(id);
           else selected.delete(id);
-          renderUserIndex();
+          renderUserIndexKeepScroll();
         }, { signal: ac.signal });
         li.insertBefore(box, li.firstChild);
       }
@@ -7841,6 +7841,19 @@ activeFolder = null;
       var collected = li.dataset.uiSource === 'collected';
       badge.classList.toggle('is-collected', collected);
       badge.textContent = collected ? '收藏' : '创建';
+    }
+
+    function renderUserIndexKeepScroll() {
+      var scroller = document.scrollingElement || document.documentElement;
+      var top = scroller ? scroller.scrollTop : (window.scrollY || 0);
+      var restore = function () {
+        if (scroller) scroller.scrollTop = top;
+        try { window.scrollTo(0, top); } catch (e) {}
+      };
+      renderUserIndex();
+      restore();
+      if (window.requestAnimationFrame) window.requestAnimationFrame(restore);
+      else setTimeout(restore, 0);
     }
 
     function renderUserIndex() {
