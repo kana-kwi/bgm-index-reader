@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.13
+// @version      0.2.14
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2432,8 +2432,13 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
 .browserCrtList.bgm-idx-person-on.bgm-idx-prsn-drag-on {
   overflow: visible !important;
 }
+.browserCrtList.bgm-idx-person-on[data-bgm-prsn-view="cover"] .bgm-idx-person-list > div[id^="item_person"] > .rr {
+  display: flex !important;
+  align-items: center;
+  flex-wrap: wrap;
+}
 .bgm-idx-person-list > div[id^="item_person"] .rr a {
-  margin-right: 8px;
+  margin-right: 12px !important;
 }
 .bgm-idx-person-ghost {
   display: flex !important;
