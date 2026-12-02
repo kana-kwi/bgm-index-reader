@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.14
+// @version      0.2.15
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -141,7 +141,7 @@ html.bgm-idx-ready[data-theme="dark"] {
   position: -webkit-sticky;
   position: sticky;
   top: var(--idx-sticky-top);
-  z-index: 2147483000;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -7850,15 +7850,29 @@ activeFolder = null;
 
     function renderUserIndexKeepScroll() {
       var scroller = document.scrollingElement || document.documentElement;
-      var top = scroller ? scroller.scrollTop : (window.scrollY || 0);
+      var top = Math.max(
+        window.scrollY || 0,
+        scroller ? scroller.scrollTop : 0,
+        document.body ? document.body.scrollTop : 0
+      );
       var restore = function () {
-        if (scroller) scroller.scrollTop = top;
         try { window.scrollTo(0, top); } catch (e) {}
+        if (scroller) scroller.scrollTop = top;
+        if (document.documentElement) document.documentElement.scrollTop = top;
+        if (document.body) document.body.scrollTop = top;
       };
       renderUserIndex();
       restore();
-      if (window.requestAnimationFrame) window.requestAnimationFrame(restore);
-      else setTimeout(restore, 0);
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(function () {
+          restore();
+          window.requestAnimationFrame(restore);
+        });
+      } else {
+        setTimeout(restore, 0);
+      }
+      setTimeout(restore, 100);
+      setTimeout(restore, 350);
     }
 
     function renderUserIndex() {
@@ -9938,6 +9952,25 @@ function beginPersonDrag(state) {
       if (Date.now() < personSuppressClickUntil) {
         e.preventDefault();
         e.stopPropagation();
+      }
+    }, { capture: true, signal: personAc.signal });
+    crt.addEventListener('click', function (e) {
+      if (Date.now() < personSuppressClickUntil) return;
+      var item = closest(e.target, 'div[id^="item_person"]');
+      if (!item || !crt.contains(item)) return;
+      if (closest(e.target, 'a')) return;
+      var link = $('h3 a.l', item);
+      var href = link && link.getAttribute('href');
+      if (!href) return;
+      var avatar = $('a.avatar', item);
+      var h3 = $('h3', item);
+      var ar = avatar && avatar.getBoundingClientRect();
+      var hr = h3 && h3.getBoundingClientRect();
+      var inAvatar = ar && e.clientX >= ar.left && e.clientX <= ar.right && e.clientY >= ar.top && e.clientY <= ar.bottom;
+      var inName = hr && e.clientX >= hr.left && e.clientX <= hr.right && e.clientY >= hr.top && e.clientY <= hr.bottom;
+      if (inAvatar || inName) {
+        e.preventDefault();
+        window.location.href = href;
       }
     }, { capture: true, signal: personAc.signal });
 
