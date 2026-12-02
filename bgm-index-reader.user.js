@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.15
+// @version      0.2.16
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -2436,9 +2436,15 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
   display: flex !important;
   align-items: center;
   flex-wrap: wrap;
+  position: relative;
+  z-index: 10;
+  pointer-events: auto !important;
 }
 .bgm-idx-person-list > div[id^="item_person"] .rr a {
   margin-right: 12px !important;
+  position: relative;
+  z-index: 11;
+  pointer-events: auto !important;
 }
 .bgm-idx-person-ghost {
   display: flex !important;
@@ -9959,6 +9965,16 @@ function beginPersonDrag(state) {
       var item = closest(e.target, 'div[id^="item_person"]');
       if (!item || !crt.contains(item)) return;
       if (closest(e.target, 'a')) return;
+      var actionLinks = $$('.rr a', item);
+      for (var ai = 0; ai < actionLinks.length; ai++) {
+        var actionRect = actionLinks[ai].getBoundingClientRect();
+        if (actionRect.width && e.clientX >= actionRect.left && e.clientX <= actionRect.right && e.clientY >= actionRect.top && e.clientY <= actionRect.bottom) {
+          e.preventDefault();
+          e.stopPropagation();
+          actionLinks[ai].click();
+          return;
+        }
+      }
       var link = $('h3 a.l', item);
       var href = link && link.getAttribute('href');
       if (!href) return;
