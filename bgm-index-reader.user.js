@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.17
+// @version      0.2.18
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -9823,6 +9823,7 @@ function beginPersonDrag(state) {
     function onPersonPointerDown(e) {
       var item = closest(e.target, 'div[id^="item_person"]');
       if (!item || !crt.contains(item)) return;
+      if (closest(e.target, '.rr a, a[href*="inlineId=modify_related"], a[href*="/index/related/"][href*="erase"]')) return;
       cancelPersonDrag();
       var state = { item: item, x: e.clientX, y: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType, timer: 0, active: false, target: null, ghost: null, placeholder: null };
       if (e.pointerType !== 'mouse') {
