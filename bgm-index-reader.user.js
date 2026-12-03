@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.19
+// @version      0.2.20
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -776,22 +776,13 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
     gap: 4px;
   }
   .bgm-idx-toolbar .bgm-idx-row-sub {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 60;
+    flex: 1 1 100%;
     display: flex !important;
     flex-wrap: wrap;
     gap: 8px;
-    max-height: 70vh;
-    overflow: auto;
-    padding: 8px;
     box-sizing: border-box;
-    border: 1px solid var(--idx-border);
-    border-radius: var(--idx-radius-md);
-    background: var(--idx-surface-1);
-    box-shadow: var(--idx-shadow-2);
+    padding: 8px 4px 2px;
+    border-top: 1px dashed var(--idx-border);
   }
   .bgm-idx-row-actions {
     display: flex !important;
@@ -1668,19 +1659,30 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
   overflow: visible !important;
 }
 @media (max-width: 720px) {
-  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
+  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"],
+  html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
     grid-template-columns: 86px minmax(0, 1fr) !important;
     height: auto !important;
     min-height: 110px !important;
+    min-width: 0 !important;
   }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > a.avatar {
     width: 86px !important;
     height: 100% !important;
     min-height: 110px;
   }
+  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name {
+    min-width: 0 !important;
+  }
+}
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name,
+.browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name *,
+#columnSubjectBrowserA .browserCrtList.bgm-idx-crt-on.bgm-idx-crt-directory > div[id^="item_character"] > div.bgm-idx-crt-name,
+#columnSubjectBrowserA .browserCrtList.bgm-idx-crt-on.bgm-idx-crt-directory > div[id^="item_character"] > div.bgm-idx-crt-name * {
+  pointer-events: auto !important;
 }
 #browserItemList.bgm-idx-on > li.bgm-idx-type-sep {
   grid-column: 1 / -1;
@@ -2373,12 +2375,12 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-density="relaxed"] .bgm-idx-person-list > div[id^="item_person"] h3 {
   font-size: 16px !important;
 }
-html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)) !important;
+html.bgm-idx-focus .browserCrtList.bgm-idx-person-on:not([data-bgm-prsn-view="cover"]) {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
 }
 @media (max-width: 720px) {
   .browserCrtList.bgm-idx-person-on,
-  html.bgm-idx-focus .browserCrtList.bgm-idx-person-on {
+  html.bgm-idx-focus .browserCrtList.bgm-idx-person-on:not([data-bgm-prsn-view="cover"]) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   .browserCrtList.bgm-idx-person-on {
@@ -9179,13 +9181,43 @@ function addToIndex(indexId) {
       .then(function (html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var map = {};
+        var list = [];
+        var seen = {};
         doc.querySelectorAll('a[href*="add_related="]').forEach(function (a) {
           var href = a.getAttribute('href') || '';
           var m = /\/index\/(\d+)\/add_related/.exec(href);
-          if (m) map[m[1]] = href;
+          if (!m || seen[m[1]]) return;
+          seen[m[1]] = 1;
+          map[m[1]] = href;
+          list.push({ id: m[1], title: (a.textContent || '').trim(), href: href });
         });
-        return map;
+        return { map: map, list: list };
       });
+  }
+
+  function starScanDirs(dirs, subjectIds, relatedCat) {
+    var cat = relatedCat || 0;
+    var suffix = cat === 1 ? '?cat=character' : cat === 2 ? '?cat=person' : '';
+    var itemPrefix = cat === 1 ? 'item_character' : cat === 2 ? 'item_person' : 'item_';
+    var countSel = cat === 1 ? 'div[id^="item_character"]' : cat === 2 ? 'div[id^="item_person"]' : '#browserItemList li';
+    var ids = (subjectIds || []).map(String);
+    var counts = {};
+    var contains = {};
+    return Promise.all(dirs.map(function (d) {
+      return window.fetch('/index/' + d.id + suffix, { credentials: 'include' })
+        .then(function (res) { return res.ok ? res.text() : ''; })
+        .then(function (html) {
+          if (!html) { counts[d.id] = null; contains[d.id] = []; return; }
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          counts[d.id] = doc.querySelectorAll(countSel).length;
+          var present = [];
+          ids.forEach(function (id) {
+            if (doc.getElementById(itemPrefix + id)) present.push(id);
+          });
+          contains[d.id] = present;
+        })
+        .catch(function () { counts[d.id] = null; contains[d.id] = []; });
+    })).then(function () { return { counts: counts, contains: contains }; });
   }
 
   function starSubjectState(username, subjectId, force, relatedCat) {
@@ -9195,7 +9227,12 @@ function addToIndex(indexId) {
     if (!force && cached && Date.now() - cached.ts < 60 * 1000) return Promise.resolve(cached);
     return Promise.all([starLoadDirs(username), starLoadAddable(username, subjectId, cat)])
       .then(function (parts) {
-        var state = { ts: Date.now(), dirs: parts[0], addable: parts[1], done: false };
+        var add = parts[1];
+        var state = {
+          ts: Date.now(), dirs: parts[0], addable: add.map,
+          dirList: (add.list && add.list.length) ? add.list : parts[0],
+          done: false
+        };
         state.done = state.dirs.some(function (d) { return !state.addable[d.id]; });
         starStateCache[key] = state;
         return state;
@@ -9251,20 +9288,23 @@ function addToIndex(indexId) {
     if (!username || !ids.length) return;
     Promise.all(ids.map(function (id) { return starSubjectState(username, id, false, cat); }))
       .then(function (states) {
-        var dirs = states[0].dirs;
+        var dirs = states[0].dirList || states[0].dirs;
         if (!dirs.length) {
           starToast('还没有自己的目录，请先在 Bangumi 创建目录');
           return;
         }
+        return starScanDirs(dirs, ids, cat).then(function (scan) {
         var selected = new Set();
         var existing = new Set();
         ids.forEach(function (id, i) {
           dirs.forEach(function (d) {
-            if (!states[i].addable[d.id]) existing.add(i + ':' + d.id);
+            var present = scan.contains[d.id];
+            if (present && present.indexOf(id) >= 0) existing.add(i + ':' + d.id);
           });
         });
         dirs.forEach(function (d) {
           if (ids.some(function (id, i) { return existing.has(i + ':' + d.id); })) selected.add(d.id);
+          if (scan.counts && scan.counts[d.id] != null) d.count = scan.counts[d.id];
         });
         var loading = false;
         var syncedIndex = loadUserIndexFolders();
@@ -9328,7 +9368,7 @@ function addToIndex(indexId) {
           var n = 0;
           ids.forEach(function (id, i) {
             selected.forEach(function (dirId) {
-              if (states[i].addable[dirId]) n++;
+              if (!existing.has(i + ':' + dirId) && states[i].addable[dirId]) n++;
             });
             dirs.forEach(function (d) {
               if (!selected.has(d.id) && existing.has(i + ':' + d.id)) n++;
@@ -9454,6 +9494,7 @@ function addToIndex(indexId) {
           var tasks = [];
           ids.forEach(function (id, i) {
             selected.forEach(function (dirId) {
+              if (existing.has(i + ':' + dirId)) return;
               var href = states[i].addable[dirId];
               if (href) tasks.push(function () {
                 return window.fetch(href, { credentials: 'include' }).then(function (res) {
@@ -9511,6 +9552,7 @@ function addToIndex(indexId) {
         submit.addEventListener('click', submitSelected);
         document.addEventListener('keydown', onKey);
         render();
+        });
       })
       .catch(function () {
         starToast('目录加载失败，请确认已登录');
