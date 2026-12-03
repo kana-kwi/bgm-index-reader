@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.20
+// @version      0.2.21
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -776,6 +776,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
     gap: 4px;
   }
   .bgm-idx-toolbar .bgm-idx-row-sub {
+    order: 9;
     flex: 1 1 100%;
     display: flex !important;
     flex-wrap: wrap;
@@ -783,6 +784,9 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
     box-sizing: border-box;
     padding: 8px 4px 2px;
     border-top: 1px dashed var(--idx-border);
+  }
+  .bgm-idx-toolbar-buttons {
+    order: 2;
   }
   .bgm-idx-row-actions {
     display: flex !important;
@@ -795,6 +799,10 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
     width: auto;
     margin-left: auto;
     white-space: nowrap;
+  }
+  #bgm-idx-crt-stats,
+  #bgm-idx-prsn-stats {
+    order: 10;
   }
   html.bgm-idx-ready {
     --idx-cover: 48px;
@@ -810,7 +818,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
   }
 }
 #browserItemList.bgm-idx-on li.item .bgm-idx-myrate {
@@ -1581,11 +1589,8 @@ a.bgm-idx-crt-extra:hover {
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
   gap: 10px !important;
-}
-html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
   display: grid !important;
@@ -1661,7 +1666,7 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
 @media (max-width: 720px) {
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"],
   html.bgm-idx-focus .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
   }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] {
     grid-template-columns: 86px minmax(0, 1fr) !important;
@@ -2221,7 +2226,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
 }
 .browserCrtList.bgm-idx-person-on {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
   gap: 0 12px !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -2375,13 +2380,10 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
 .browserCrtList.bgm-idx-person-on[data-bgm-prsn-density="relaxed"] .bgm-idx-person-list > div[id^="item_person"] h3 {
   font-size: 16px !important;
 }
-html.bgm-idx-focus .browserCrtList.bgm-idx-person-on:not([data-bgm-prsn-view="cover"]) {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
-}
 @media (max-width: 720px) {
-  .browserCrtList.bgm-idx-person-on,
+  .browserCrtList.bgm-idx-person-on:not([data-bgm-prsn-view="cover"]),
   html.bgm-idx-focus .browserCrtList.bgm-idx-person-on:not([data-bgm-prsn-view="cover"]) {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
   }
   .browserCrtList.bgm-idx-person-on {
     --idx-prsn-cover: 48px;
@@ -2680,13 +2682,9 @@ html.bgm-idx-focus .browserCrtList.bgm-idx-person-on:not([data-bgm-prsn-view="co
   display: none !important;
 }
 @media (max-width: 720px) {
-  .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory) {
+  .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory):not([data-bgm-crt-view="list"]) {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 6px !important;
-  }
-  .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"]:not(.bgm-idx-crt-directory) {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 10px !important;
   }
 }
 .bgm-idx-rel-star {
@@ -9743,9 +9741,11 @@ function addToIndex(indexId) {
           </label>
           <button type="button" id="bgm-idx-prsn-batch-erase" class="bgm-idx-btn" hidden>批量删除</button>
         </div>
-        <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
-        <button type="button" id="bgm-idx-prsn-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
-        <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        <span class="bgm-idx-toolbar-buttons">
+          <button type="button" id="bgm-idx-prsn-focus" class="bgm-idx-btn" aria-pressed="false" title="专注（快捷键 ~）">专注</button>
+          <button type="button" id="bgm-idx-prsn-filter-toggle" class="bgm-idx-btn bgm-idx-mobile-only" aria-expanded="false">功能</button>
+          <button type="button" id="bgm-idx-shutdown" class="bgm-idx-btn" title="关闭组件，恢复站点原版界面">关闭</button>
+        </span>
         <div id="bgm-idx-prsn-stats" class="bgm-idx-stats" aria-live="polite"></div>
       </div>
     `;
