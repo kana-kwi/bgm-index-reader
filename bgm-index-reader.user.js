@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.21
+// @version      0.2.22
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -10706,11 +10706,23 @@ if (isCollectionPage) {
   var DISABLED_KEY = 'bgm-index-reader:disabled:v1';
 
   function readerDisabled() {
-    try { return localStorage.getItem(DISABLED_KEY) === '1'; } catch (e) { return false; }
+    try {
+      var raw = localStorage.getItem(DISABLED_KEY);
+      if (!raw) return false;
+      if (raw === '1') {
+        localStorage.removeItem(DISABLED_KEY);
+        return false;
+      }
+      var saved = JSON.parse(raw);
+      return !!(saved && saved.ts);
+    } catch (e) {
+      try { localStorage.removeItem(DISABLED_KEY); } catch (e2) {}
+      return false;
+    }
   }
 
   function shutdownReader() {
-    try { localStorage.setItem(DISABLED_KEY, '1'); } catch (e) {}
+    try { localStorage.setItem(DISABLED_KEY, JSON.stringify({ ts: Date.now() })); } catch (e) {}
     try { if (window.__BGM_IDX_READER_DESTROY__) window.__BGM_IDX_READER_DESTROY__(); } catch (e) {}
     try { location.reload(); } catch (e) {}
   }

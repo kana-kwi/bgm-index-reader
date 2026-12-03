@@ -35,7 +35,7 @@ function createDomFrom(html, url = 'https://bgm.tv/index/103991', seed = null, f
   window.CHOBITS_USERNAME = username;
   if (seed) window.localStorage.setItem(KEY, JSON.stringify(seed));
   if (extra) Object.keys(extra).forEach((k) => window.localStorage.setItem(k, extra[k]));
-  if (disabled) window.localStorage.setItem('bgm-index-reader:disabled:v1', '1');
+  if (disabled) window.localStorage.setItem('bgm-index-reader:disabled:v1', JSON.stringify({ ts: Date.now() }));
   const script = window.document.createElement('script');
   script.textContent = code;
   window.document.body.appendChild(script);
@@ -924,6 +924,13 @@ assert.equal(disabledDoc.getElementById('bgm-idx-toolbar'), null, 'disabled stat
 disabledDoc.getElementById('bgm-idx-enable').click();
 assert.equal(domDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'enable button clears disabled');
 
+const domLegacyDisabled = createDomFrom(fixture, 'https://bgm.tv/index/103991', null, null, 'kanakwi', false, { 'bgm-index-reader:disabled:v1': '1' });
+await new Promise((resolve) => setTimeout(resolve, 120));
+const legacyDoc = domLegacyDisabled.window.document;
+assert.equal(legacyDoc.getElementById('bgm-idx-disabled-bar'), null, 'legacy disabled flag is ignored');
+assert.ok(legacyDoc.getElementById('bgm-idx-toolbar'), 'legacy disabled flag keeps toolbar');
+assert.equal(domLegacyDisabled.window.localStorage.getItem('bgm-index-reader:disabled:v1'), null, 'legacy disabled flag cleared');
+
 const domMobileFilter = createDomFrom(fixture, 'https://bgm.tv/index/103991', null, null, 'kanakwi', false, null, true);
 const mobileFilterDoc = domMobileFilter.window.document;
 const mobileFilterToggle = mobileFilterDoc.getElementById('bgm-idx-filter-toggle');
@@ -985,7 +992,8 @@ const domShutdown = createDomFrom(fixture, 'https://bgm.tv/index/103991');
 await new Promise((resolve) => setTimeout(resolve, 120));
 assert.ok(domShutdown.window.document.getElementById('bgm-idx-shutdown'), 'toolbar shutdown button exists');
 domShutdown.window.document.getElementById('bgm-idx-shutdown').click();
-assert.equal(domShutdown.window.localStorage.getItem('bgm-index-reader:disabled:v1'), '1', 'shutdown sets disabled');
+const shutdownRaw = domShutdown.window.localStorage.getItem('bgm-index-reader:disabled:v1');
+assert.ok(shutdownRaw && JSON.parse(shutdownRaw).ts, 'shutdown sets disabled');
 
 const collectHtml = `<!DOCTYPE html><html><body>
 <div id="timeline" class="index-list"><ul>
