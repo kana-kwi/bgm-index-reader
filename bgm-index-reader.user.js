@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.39
+// @version      0.2.40
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1326,11 +1326,16 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   padding: 0 8px 7px !important;
 }
 .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory):not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name h3 {
+  width: auto !important;
+  max-width: 100% !important;
   font-size: 12px !important;
   line-height: 20px !important;
 }
 .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory):not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name h3 a.l,
 .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory):not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name .bgm-idx-crt-alias {
+  display: inline-block !important;
+  width: auto !important;
+  max-width: 100% !important;
   font-size: 12px !important;
   line-height: 20px !important;
   padding: 1px 6px !important;
@@ -3497,7 +3502,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
     }
     var cached = null;
     try { cached = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) {}
-    if (cached && (cached.nameCn || cached.source)) {
+    if (cached && (cached.nameCn || cached.source) && (kind !== 'character' || cached.source)) {
       charMetaCache[key] = cached;
       cb(cached);
       return;
