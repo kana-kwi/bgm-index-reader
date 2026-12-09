@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.36
+// @version      0.2.37
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1319,6 +1319,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   box-sizing: border-box !important;
   display: flex !important;
   flex-direction: column !important;
+  align-items: flex-start !important;
   justify-content: flex-end !important;
   overflow: hidden !important;
   transform: none !important;
@@ -1660,7 +1661,7 @@ a.bgm-idx-crt-extra:hover {
   width: 96px !important;
   height: 124px !important;
   min-height: 124px;
-  margin-top: 6px !important;
+  margin-top: 8px !important;
   align-self: start !important;
   border-radius: 8px !important;
   overflow: hidden !important;
@@ -1733,7 +1734,7 @@ a.bgm-idx-crt-extra:hover {
     width: 86px !important;
     height: 110px !important;
     min-height: 110px;
-    margin-top: 6px !important;
+    margin-top: 8px !important;
     align-self: start !important;
   }
   .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name {
