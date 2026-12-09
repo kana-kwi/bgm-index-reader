@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.28
+// @version      0.2.29
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -4138,7 +4138,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
     if (!h3) return '';
     var candidates = [];
     Array.prototype.forEach.call(h3.children, function (el) {
-      if (el === titleEl || el.classList.contains('ico_subject_type')) return;
+      if (el === titleEl || el.classList.contains('ico_subject_type') || isExtMarkNode(el)) return;
       if (text(el)) candidates.push(el);
     });
     $$('small, .subtitle, .alias, .name_cn, .grey, .sub', h3).forEach(function (el) {
@@ -8859,6 +8859,71 @@ function addToIndex(indexId) {
     });
   }
 
+  var extMarkCache = {};
+  var EXT_MARK_SELECTOR = '.lock-icon,.type-mark,.series-mark,.digital-mark,.short-story-mark,.collection-mark,.audience-mark,.r18-mark';
+  function isExtMarkNode(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var cls = ' ' + String(el.className || '') + ' ';
+    return EXT_MARK_SELECTOR.split(',').some(function (c) { return cls.indexOf(' ' + c.slice(1) + ' ') >= 0; });
+  }
+  function collectionSubjectKey(li) {
+    var a = li.querySelector('a.l[href*="/subject/"]') || li.querySelector('a[href*="/subject/"]');
+    var m = a && /\/subject\/(\d+)/.exec(a.getAttribute('href') || '');
+    return m ? m[1] : '';
+  }
+  function currentItemBySubject(sid) {
+    if (!sid) return null;
+    var items = document.querySelectorAll('#browserItemList li.item');
+    for (var i = 0; i < items.length; i++) {
+      if (collectionSubjectKey(items[i]) === sid) return items[i];
+    }
+    return null;
+  }
+  function rememberExtMarks(li, sid) {
+    if (!sid) return;
+    var h3 = li.querySelector('h3');
+    if (!h3) return;
+    var marks = Array.prototype.filter.call(h3.children, isExtMarkNode);
+    if (marks.length) {
+      extMarkCache[sid] = marks.map(function (m) { return m.outerHTML; });
+    }
+  }
+  function applyExtMarksToSubject(sid, sourceLi) {
+    if (!sid || !extMarkCache[sid]) return;
+    var target = currentItemBySubject(sid);
+    if (!target || target === sourceLi) return;
+    var h3 = target.querySelector('h3');
+    if (!h3) return;
+    var a = h3.querySelector('a.l') || h3.querySelector('a');
+    extMarkCache[sid].forEach(function (html) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      var mark = tmp.firstElementChild;
+      if (!mark) return;
+      var key = String(mark.className) + '|' + (mark.textContent || '');
+      var exists = Array.prototype.some.call(h3.children, function (x) {
+        return String(x.className) + '|' + (x.textContent || '') === key;
+      });
+      if (exists) return;
+      if (a) a.insertAdjacentElement('afterend', mark);
+      else h3.appendChild(mark);
+    });
+  }
+  function watchExtMarkSource(li, sid) {
+    if (!sid || li.__bgmExtMarkWatch) return;
+    li.__bgmExtMarkWatch = true;
+    var h3 = li.querySelector('h3');
+    if (!h3) return;
+    var refresh = function () {
+      rememberExtMarks(li, sid);
+      applyExtMarksToSubject(sid, li);
+    };
+    refresh();
+    var mo = new MutationObserver(refresh);
+    mo.observe(h3, { childList: true, subtree: true });
+
+  }
+
   function collectionChunkPages() {
     var sitePages = collectionPageCount();
     var siteSize = collectionSiteSize || 24;
@@ -8869,6 +8934,10 @@ function addToIndex(indexId) {
     if (!isCollectionPage || collectionChunkLoading) return;
     var pagesTotal = collectionChunkPages();
     targetPage = Math.max(1, Math.min(pagesTotal, targetPage));
+    getItems().forEach(function (li) {
+      var sid = collectionSubjectKey(li);
+      if (sid) watchExtMarkSource(li, sid);
+    });
     var start = (targetPage - 1) * collectionPageSize;
     var end = start + collectionPageSize;
     var siteSize = collectionSiteSize || 24;
@@ -8900,6 +8969,10 @@ function addToIndex(indexId) {
       getItems().forEach(function (li, idx) {
         li.dataset.bgmIndex = String(idx);
         parseItem(li);
+      });
+      getItems().forEach(function (li) {
+        var sid = collectionSubjectKey(li);
+        if (sid) applyExtMarksToSubject(sid);
       });
       applyCollectionBulk();
       fadeCovers(list);
