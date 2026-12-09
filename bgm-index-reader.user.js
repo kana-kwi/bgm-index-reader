@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.26
+// @version      0.2.27
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -951,7 +951,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
 #browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks {
   position: absolute;
   left: 12px;
-  bottom: 8px;
+  top: var(--bgm-idx-ext-top, calc(10px + var(--idx-cover) * 3 / 2 + 2px));
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -965,9 +965,6 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
 #browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks > * {
   margin-left: 0 !important;
   max-width: 100%;
-}
-#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item.has-ext-marks {
-  padding-bottom: calc(var(--bgm-idx-ext-h, 17px) + 16px) !important;
 }
 #browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > div.inner > h3 {
   position: absolute !important;
@@ -5359,11 +5356,17 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
         if (!slot.children.length) {
           slot.remove();
           li.classList.remove('has-ext-marks');
-          li.style.removeProperty('--bgm-idx-ext-h');
+          li.style.removeProperty('--bgm-idx-ext-top');
           return;
         }
         li.classList.add('has-ext-marks');
-        li.style.setProperty('--bgm-idx-ext-h', slot.scrollHeight + 'px');
+        var img = li.querySelector(':scope > a.subjectCover img.cover');
+        if (img) {
+          var top = img.getBoundingClientRect().bottom - li.getBoundingClientRect().top + 2;
+          li.style.setProperty('--bgm-idx-ext-top', Math.round(top) + 'px');
+        } else {
+          li.style.removeProperty('--bgm-idx-ext-top');
+        }
       } else {
         if (!slot) return;
         var a = h3.querySelector('a.l');
@@ -5372,7 +5375,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
         }
         slot.remove();
         li.classList.remove('has-ext-marks');
-        li.style.removeProperty('--bgm-idx-ext-h');
+        li.style.removeProperty('--bgm-idx-ext-top');
       }
     });
   }
