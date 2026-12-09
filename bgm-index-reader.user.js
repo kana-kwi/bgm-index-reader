@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.27
+// @version      0.2.28
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -948,23 +948,21 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
 #browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > div.inner {
   display: contents !important;
 }
-#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks {
-  position: absolute;
-  left: 12px;
-  top: var(--bgm-idx-ext-top, calc(10px + var(--idx-cover) * 3 / 2 + 2px));
-  z-index: 2;
-  display: flex;
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > div.inner > h3 {
+  display: flex !important;
   flex-wrap: wrap;
-  gap: 2px;
-  width: var(--idx-cover);
-  line-height: 1.2;
+  align-items: center;
+  column-gap: 4px;
+  row-gap: 2px;
 }
-#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks:empty {
-  display: none;
-}
-#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks > * {
-  margin-left: 0 !important;
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > div.inner > h3 a.l {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 100%;
+}
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > div.inner > h3 > :is(.lock-icon, .type-mark, .series-mark, .digital-mark, .short-story-mark, .collection-mark, .audience-mark, .r18-mark) {
+  flex: none;
+  margin-left: 0 !important;
 }
 #browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > div.inner > h3 {
   position: absolute !important;
@@ -5308,7 +5306,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
     updateStats(shown);
     renderChips();
     syncControls();
-    syncExtMarks();
+
     if (isCollectionPage) {
       var collectionSizeControl = $('#bgm-idx-size', toolbar);
       if (collectionSizeControl) collectionSizeControl.value = String(collectionPageSize);
@@ -5323,81 +5321,6 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
     setTimeout(function () { componentMutation = false; }, 0);
   }
 
-  var EXT_MARK_CLASSES = 'lock-icon type-mark series-mark digital-mark short-story-mark collection-mark audience-mark r18-mark';
-  function isExtMark(el) {
-    if (!el || el.nodeType !== 1) return false;
-    var cls = ' ' + String(el.className || '') + ' ';
-    return EXT_MARK_CLASSES.split(' ').some(function (c) { return cls.indexOf(' ' + c + ' ') >= 0; });
-  }
-
-  function syncExtMarks() {
-    if (!list || !list.classList.contains('bgm-idx-on')) return;
-    var listView = list.getAttribute('data-bgm-view') !== 'grid';
-    Array.prototype.forEach.call(list.children, function (li) {
-      if (!li.classList || !li.classList.contains('item')) return;
-      var h3 = li.querySelector('div.inner > h3') || li.querySelector('h3');
-      if (!h3) return;
-      var slot = li.querySelector(':scope > .bgm-idx-ext-marks');
-      var marks = Array.prototype.filter.call(h3.children, isExtMark);
-      if (listView) {
-        if (!slot && !marks.length) return;
-        if (!slot) {
-          slot = document.createElement('div');
-          slot.className = 'bgm-idx-ext-marks';
-          li.appendChild(slot);
-        }
-        marks.forEach(function (m) {
-          var key = String(m.className) + '|' + (m.textContent || '');
-          Array.prototype.slice.call(slot.children).forEach(function (old) {
-            if (String(old.className) + '|' + (old.textContent || '') === key) old.remove();
-          });
-          slot.appendChild(m);
-        });
-        if (!slot.children.length) {
-          slot.remove();
-          li.classList.remove('has-ext-marks');
-          li.style.removeProperty('--bgm-idx-ext-top');
-          return;
-        }
-        li.classList.add('has-ext-marks');
-        var img = li.querySelector(':scope > a.subjectCover img.cover');
-        if (img) {
-          var top = img.getBoundingClientRect().bottom - li.getBoundingClientRect().top + 2;
-          li.style.setProperty('--bgm-idx-ext-top', Math.round(top) + 'px');
-        } else {
-          li.style.removeProperty('--bgm-idx-ext-top');
-        }
-      } else {
-        if (!slot) return;
-        var a = h3.querySelector('a.l');
-        if (a) {
-          Array.prototype.forEach.call(slot.children, function (m) { a.insertAdjacentElement('afterend', m); });
-        }
-        slot.remove();
-        li.classList.remove('has-ext-marks');
-        li.style.removeProperty('--bgm-idx-ext-top');
-      }
-    });
-  }
-
-  var extMarksWatchStarted = false;
-  function watchExtMarks() {
-    if (extMarksWatchStarted || !list) return;
-    extMarksWatchStarted = true;
-    var pending = false;
-    function schedule() {
-      if (pending) return;
-      pending = true;
-      window.requestAnimationFrame(function () { pending = false; syncExtMarks(); });
-    }
-    new MutationObserver(schedule).observe(list, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-bgm-view']
-    });
-    syncExtMarks();
-  }
 
   function applyWithFlip(animate) {
     var canAnimate = typeof Element !== 'undefined' && Element.prototype && typeof Element.prototype.animate === 'function';
@@ -10387,7 +10310,7 @@ function beginPersonDrag(state) {
     list.classList.add('bgm-idx-on');
     list.classList.toggle('bgm-idx-other', isOtherDirectory);
     list.classList.toggle('bgm-idx-collection', isCollectionPage);
-    watchExtMarks();
+
     injectStyle();
     buildToolbar();
     if (isCollectionPage) {
