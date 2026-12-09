@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.23
+// @version      0.2.24
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1099,7 +1099,19 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
 #browserItemList.bgm-idx-on h3 .ico_subject_type {
   display: none !important;
 }
-#browserItemList.bgm-idx-on h3 > *:not(.ico_subject_type):not(a.l):not(.bgm-idx-alias) {
+#browserItemList.bgm-idx-on h3 > *:not(.ico_subject_type):not(a.l):not(.bgm-idx-alias)
+  :not(.lock-icon):not(.type-mark):not(.series-mark):not(.digital-mark)
+  :not(.short-story-mark):not(.collection-mark):not(.audience-mark):not(.r18-mark) {
+  display: none !important;
+}
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .lock-icon,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .type-mark,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .series-mark,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .digital-mark,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .short-story-mark,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .collection-mark,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .audience-mark,
+#browserItemList.bgm-idx-on[data-bgm-view="grid"] h3 > .r18-mark {
   display: none !important;
 }
 #browserItemList.bgm-idx-on h3 a.l small,
