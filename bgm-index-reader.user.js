@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.29
+// @version      0.2.30
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -949,20 +949,18 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
   display: contents !important;
 }
 #browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > div.inner > h3 {
-  display: flex !important;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 4px;
-  row-gap: 2px;
+  display: block !important;
 }
 #browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > div.inner > h3 a.l {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  display: inline !important;
+  -webkit-line-clamp: unset !important;
+  overflow: visible !important;
+  max-width: none !important;
 }
 #browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > div.inner > h3 > :is(.lock-icon, .type-mark, .series-mark, .digital-mark, .short-story-mark, .collection-mark, .audience-mark, .r18-mark) {
-  flex: none;
-  margin-left: 0 !important;
+  display: inline-block !important;
+  vertical-align: middle;
+  margin-left: 4px !important;
 }
 #browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > div.inner > h3 {
   position: absolute !important;
