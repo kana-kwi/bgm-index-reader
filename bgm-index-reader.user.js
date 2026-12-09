@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.25
+// @version      0.2.26
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -922,7 +922,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
   grid-column: auto !important;
   grid-row: auto !important;
   display: block !important;
-  float: none !important;
+
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
@@ -948,22 +948,26 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on {
 #browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > div.inner {
   display: contents !important;
 }
-#browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > .bgm-idx-ext-marks {
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-  margin-top: 4px;
+  gap: 2px;
+  width: var(--idx-cover);
   line-height: 1.2;
 }
-#browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > .bgm-idx-ext-marks:empty {
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks:empty {
   display: none;
 }
-#browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > .bgm-idx-ext-marks > * {
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item > .bgm-idx-ext-marks > * {
   margin-left: 0 !important;
   max-width: 100%;
 }
-#browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item.has-ext-marks > div.inner > h3 {
-  bottom: var(--bgm-idx-ext-h, 0px);
+#browserItemList.bgm-idx-on:not([data-bgm-view="grid"]) > li.item.has-ext-marks {
+  padding-bottom: calc(var(--bgm-idx-ext-h, 17px) + 16px) !important;
 }
 #browserItemList.bgm-idx-on[data-bgm-view="grid"] > li.item > div.inner > h3 {
   position: absolute !important;
@@ -5331,20 +5335,18 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
 
   function syncExtMarks() {
     if (!list || !list.classList.contains('bgm-idx-on')) return;
-    var grid = list.getAttribute('data-bgm-view') === 'grid';
+    var listView = list.getAttribute('data-bgm-view') !== 'grid';
     Array.prototype.forEach.call(list.children, function (li) {
       if (!li.classList || !li.classList.contains('item')) return;
       var h3 = li.querySelector('div.inner > h3') || li.querySelector('h3');
       if (!h3) return;
       var slot = li.querySelector(':scope > .bgm-idx-ext-marks');
       var marks = Array.prototype.filter.call(h3.children, isExtMark);
-      if (grid) {
+      if (listView) {
         if (!slot && !marks.length) return;
         if (!slot) {
           slot = document.createElement('div');
           slot.className = 'bgm-idx-ext-marks';
-          li.appendChild(slot);
-        } else if (li.lastElementChild !== slot) {
           li.appendChild(slot);
         }
         marks.forEach(function (m) {
@@ -5361,7 +5363,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
           return;
         }
         li.classList.add('has-ext-marks');
-        li.style.setProperty('--bgm-idx-ext-h', (slot.scrollHeight + 4) + 'px');
+        li.style.setProperty('--bgm-idx-ext-h', slot.scrollHeight + 'px');
       } else {
         if (!slot) return;
         var a = h3.querySelector('a.l');
