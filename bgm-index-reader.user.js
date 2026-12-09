@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.30
+// @version      0.2.31
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -3710,6 +3710,55 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
     li.title = cn;
   }
 
+  var EXT_TYPE_COLORS = {
+    'TV': '#2e7d32', 'WEB': '#8bc34a', 'OVA': '#ffb74d', '剧场版': '#ba68c8', '动态漫画': '#00bcd4',
+    '漫画': '#36b750', '小说': '#2196f3', '画集': '#9c27b0', '绘本': '#ff9800', '公式书': '#607d8b', '写真': '#f06292',
+    '游戏': '#a435f3', '桌游': '#ffa270', '软件': '#1976d2', 'DLC': '#003087', '扩展包': '#cddc39',
+    '日剧': '#d81b60', '欧美剧': '#f48fb1', '华语剧': '#4fc3f7', '电视剧': '#ffb300', '电影': '#1e88e5',
+    '演出': '#ad1457', '综艺': '#ffca28', '音乐': '#e91e63', '其他': '#757575'
+  };
+  function addFallbackTypeMark(li, data) {
+    if (!isCollectionPage || li.dataset.bgmExtFallback !== '1') return;
+    if (li.querySelector('.type-mark,.series-mark,.digital-mark,.short-story-mark,.collection-mark,.audience-mark,.r18-mark,.lock-icon')) return;
+    if (!extMarkSeen && !document.querySelector('.type-mark,.series-mark,.digital-mark,.short-story-mark,.collection-mark,.audience-mark,.r18-mark,.lock-icon')) return;
+    var label = data && data.platform ? String(data.platform) : '';
+    if (!label) return;
+    var h3 = li.querySelector('h3');
+    var a = h3 && (h3.querySelector('a.l') || h3.querySelector('a'));
+    if (!a) return;
+    var span = document.createElement('span');
+    span.className = 'type-mark bgm-idx-type-fallback';
+    span.textContent = label;
+    span.style.cssText = 'margin-left:4px;padding:2px 6px;border-radius:12px;font-size:11px;line-height:1.2;font-weight:normal;color:#fff;background:' + (EXT_TYPE_COLORS[label] || '#757575') + ';display:inline-block;vertical-align:middle;';
+    a.insertAdjacentElement('afterend', span);
+  }
+  var fallbackTypeCache = {};
+  function fetchFallbackTypeMarks(items) {
+    if (!isCollectionPage) return;
+    (items || []).forEach(function (li) {
+      if (li.dataset.bgmExtFallback !== '1') return;
+      if (li.querySelector('.type-mark,.series-mark,.digital-mark,.short-story-mark,.collection-mark,.audience-mark,.r18-mark,.lock-icon')) return;
+      if (!extMarkSeen && !document.querySelector('.type-mark,.series-mark,.digital-mark,.short-story-mark,.collection-mark,.audience-mark,.r18-mark,.lock-icon')) return;
+      var id = subjectId(li);
+      if (!id) return;
+      if (fallbackTypeCache[id]) {
+        addFallbackTypeMark(li, fallbackTypeCache[id]);
+        return;
+      }
+      window.fetch('https://api.bgm.tv/v0/subjects/' + encodeURIComponent(id), {
+        mode: 'cors',
+        credentials: 'omit'
+      }).then(function (res) {
+        return res && res.ok ? res.json() : null;
+      }).then(function (data) {
+        if (!data) return;
+        var info = { platform: data.platform || '', type: data.type || 0 };
+        fallbackTypeCache[id] = info;
+        addFallbackTypeMark(li, info);
+      }).catch(function () {});
+    });
+  }
+
   function applyRating(li, data) {
     var rating = data && data.rating ? data.rating : {};
     var score = typeof rating.score === 'number' ? rating.score : parseFloat(rating.score);
@@ -3729,6 +3778,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
     if (data && ('name' in data || 'nameCn' in data || 'name_cn' in data)) li.dataset.bgmNameLoaded = '1';
     applySubjectName(li, data);
     renderScore(li);
+    addFallbackTypeMark(li, data);
   }
 
   function applyRatingById(id, data) {
@@ -3792,7 +3842,9 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
       var payload = {
         rating: data && data.rating ? data.rating : {},
         name: data && data.name ? data.name : '',
-        nameCn: data && data.name_cn ? data.name_cn : ''
+        nameCn: data && data.name_cn ? data.name_cn : '',
+        type: data && data.type ? data.type : 0,
+        platform: data && data.platform ? data.platform : ''
       };
       ratingCache[id] = { ts: Date.now(), data: payload };
       saveRatingCache();
@@ -8858,6 +8910,7 @@ function addToIndex(indexId) {
   }
 
   var extMarkCache = {};
+  var extMarkSeen = false;
   var EXT_MARK_SELECTOR = '.lock-icon,.type-mark,.series-mark,.digital-mark,.short-story-mark,.collection-mark,.audience-mark,.r18-mark';
   function isExtMarkNode(el) {
     if (!el || el.nodeType !== 1) return false;
@@ -8883,6 +8936,7 @@ function addToIndex(indexId) {
     if (!h3) return;
     var marks = Array.prototype.filter.call(h3.children, isExtMarkNode);
     if (marks.length) {
+      extMarkSeen = true;
       extMarkCache[sid] = marks.map(function (m) { return m.outerHTML; });
     }
   }
@@ -8965,6 +9019,7 @@ function addToIndex(indexId) {
       list.appendChild(frag);
       page = targetPage;
       getItems().forEach(function (li, idx) {
+        if (targetPage > 1 || idx >= (collectionSiteSize || 24)) li.dataset.bgmExtFallback = '1';
         li.dataset.bgmIndex = String(idx);
         parseItem(li);
       });
@@ -8973,6 +9028,7 @@ function addToIndex(indexId) {
         if (sid) applyExtMarksToSubject(sid);
       });
       applyCollectionBulk();
+      fetchFallbackTypeMarks(getItems());
       fadeCovers(list);
       applyState();
       collectionChunkLoading = false;
@@ -9016,12 +9072,14 @@ function addToIndex(indexId) {
       });
       list.appendChild(frag);
       var baseIndex = getItems().length - added.length;
+      added.forEach(function (li) { li.dataset.bgmExtFallback = '1'; });
       added.forEach(function (li, idx) {
         li.dataset.bgmIndex = String(baseIndex + idx);
         parseItem(li);
       });
       collectionInfiniteRendered += added.length;
       applyCollectionBulk();
+      fetchFallbackTypeMarks(added);
       fadeCovers(list);
       if (state.q || state.state !== 'all' || state.score !== 'all') {
         applyState();
