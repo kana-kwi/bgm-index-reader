@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.22
+// @version      0.2.23
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -10764,6 +10764,21 @@ if (isCollectionPage) {
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', '目录组件已关闭');
     bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;padding:8px 12px;border:1px solid #e3e6ea;border-radius:10px;background:#fff;color:#5b6470;font-size:12px;';
+    function applyDisabledBarTheme() {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.documentElement.classList.contains('night') ||
+        (document.body && document.body.classList.contains('night'));
+      bar.style.borderColor = dark ? 'rgba(255,255,255,.12)' : '#e3e6ea';
+      bar.style.background = dark ? '#1c1d20' : '#fff';
+      bar.style.color = dark ? '#aab3bd' : '#5b6470';
+    }
+    applyDisabledBarTheme();
+    try {
+      new MutationObserver(applyDisabledBarTheme).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme', 'class']
+      });
+    } catch (e) {}
     var note = document.createElement('span');
     note.textContent = '目录组件已关闭，页面已恢复原版；其它组件可正常使用。';
     var b = document.createElement('button');
