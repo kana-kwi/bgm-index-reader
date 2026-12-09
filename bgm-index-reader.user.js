@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.38
+// @version      0.2.39
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1530,7 +1530,7 @@ html.bgm-idx-dragging * {
   position: static !important;
   opacity: 1 !important;
   transform: none !important;
-  padding: 10px 12px !important;
+  padding: 10px 12px 7px !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: center !important;
@@ -3490,7 +3490,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
   var charMetaCache = {};
 
   function readCharMeta(id, kind, cb) {
-    var key = 'bgm-index-reader:crt-meta:v2:' + kind + ':' + id;
+    var key = 'bgm-index-reader:crt-meta:v3:' + kind + ':' + id;
     if (charMetaCache[key]) {
       cb(charMetaCache[key]);
       return;
@@ -3526,7 +3526,7 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
       }
       if (html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
-        var links = doc.querySelectorAll('#columnCrtA a[href^="/subject/"], #columnCrtB a[href^="/subject/"]');
+        var links = doc.querySelectorAll('#columnCrtA a[href^="/subject/"], #columnCrtB a[href^="/subject/"], #columnCrtA .prsn_info a[href^="/subject/"], .infobox a[href^="/subject/"]');
         for (var k = 0; k < links.length; k++) {
           var t = (links[k].textContent || '').trim();
           if (!t) continue;
@@ -3536,6 +3536,33 @@ li.bgm-idx-browser-item .bgm-idx-card-star.is-done {
           result.sourceId = m ? m[1] : '';
           result.sourceTitle = t;
           break;
+        }
+        if (!result.source) {
+          var allLinks = doc.querySelectorAll('a[href^="/subject/"]');
+          for (var n = 0; n < allLinks.length; n++) {
+            var at = (allLinks[n].textContent || '').trim();
+            if (!at) continue;
+            var ah = allLinks[n].getAttribute('href') || '';
+            var am = ah.match(/\/subject\/(\d+)/);
+            if (!am) continue;
+            result.source = at;
+            result.sourceId = am[1];
+            result.sourceTitle = at;
+            break;
+          }
+        }
+      }
+      if (!result.source && j && j.infobox) {
+        for (var b = 0; b < j.infobox.length; b++) {
+          var boxInfo = j.infobox[b];
+          if (!boxInfo || !/引用来源|出自|来源/.test(String(boxInfo.key || ''))) continue;
+          var bv = boxInfo.value;
+          var textVal = typeof bv === 'string' ? bv : (Array.isArray(bv) && bv[0] && bv[0].v ? String(bv[0].v) : '');
+          if (textVal) {
+            result.source = textVal.trim();
+            result.sourceTitle = result.source;
+            break;
+          }
         }
       }
       var pSubject = result.sourceId
