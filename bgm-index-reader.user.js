@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bangumi 目录页阅读优化
 // @namespace    https://bgm.tv/
-// @version      0.2.37
+// @version      0.2.38
 // @description  目录页双列/封面墙、角标布局；收藏与修改收藏使用站点原版
 // @match        https://bgm.tv/index/*
 // @match        https://bangumi.tv/index/*
@@ -1323,7 +1323,7 @@ html.bgm-idx-focus #browserItemList.bgm-idx-on[data-bgm-view="grid"] {
   justify-content: flex-end !important;
   overflow: hidden !important;
   transform: none !important;
-  padding: 0 8px 4px !important;
+  padding: 0 8px 7px !important;
 }
 .browserCrtList.bgm-idx-crt-on:not(.bgm-idx-crt-directory):not([data-bgm-crt-view="list"]) > div[id^="item_character"] > div.bgm-idx-crt-name h3 {
   font-size: 12px !important;
@@ -1709,10 +1709,12 @@ a.bgm-idx-crt-extra:hover {
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] .bgm-idx-crt-extra {
   display: block;
+  order: 2 !important;
 }
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name .text,
 .browserCrtList.bgm-idx-crt-on[data-bgm-crt-view="list"] > div[id^="item_character"] > div.bgm-idx-crt-name .comment-box {
   display: block !important;
+  order: 3 !important;
   font-size: 12px !important;
   line-height: 1.5 !important;
   color: var(--idx-text-2) !important;
